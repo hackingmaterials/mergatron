@@ -20,7 +20,7 @@ check() {
   local f want got
   for f in .github/ISSUE_TEMPLATE/bug.md .github/dependabot.yml \
     .github/workflows/ci.yml .github/workflows/mergatron.yml \
-    .github/mergatron.conf .github/mergatron_guard.sh .github/autofix_rules.md \
+    .github/mergatron.conf .github/mergatron_guard.sh .github/mergatron_autofix_rules.md \
     .github/CODEOWNERS; do
     want=yes
     case "$f" in .github/ISSUE_TEMPLATE/* | .github/dependabot.yml) want="$2" ;; esac

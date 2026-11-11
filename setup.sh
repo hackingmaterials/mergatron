@@ -162,7 +162,7 @@ files=(mergatron_rules.md mergatron.conf mergatron_lib.sh mergatron_comment.sh w
 if [[ "$mode" != conservative ]]; then
   files+=(mergatron_guard.sh)
   if [[ "$autofix" == on ]]; then
-    files+=(autofix_rules.md autofix_publish.sh workflows/autofix.yml)
+    files+=(mergatron_autofix_rules.md mergatron_autofix_publish.sh workflows/mergatron_autofix.yml)
   fi
 fi
 if [[ "$pip_tools" == true ]]; then files+=(workflows/upgrade-dependencies.yml); fi
@@ -179,7 +179,7 @@ fi
 mkdir -p "$out/workflows"
 cd "$out"
 for f in "${files[@]}"; do cp "$src/$f" "$f"; done
-for f in mergatron_comment.sh mergatron_guard.sh autofix_publish.sh; do
+for f in mergatron_comment.sh mergatron_guard.sh mergatron_autofix_publish.sh; do
   if [[ -f "$f" ]]; then chmod +x "$f"; fi
 done
 
@@ -226,7 +226,7 @@ set_text "$rules" "{{OTHER_MAINTAINERS}}" "$others"
 
 # Check the result.
 ! grep -n '{{' "$rules" || die "placeholders left in $rules"
-for f in mergatron_lib.sh mergatron_comment.sh mergatron_guard.sh autofix_publish.sh; do
+for f in mergatron_lib.sh mergatron_comment.sh mergatron_guard.sh mergatron_autofix_publish.sh; do
   if [[ -f "$f" ]]; then bash -n "$f" || die "syntax error in $f"; fi
 done
 expected="$mode"

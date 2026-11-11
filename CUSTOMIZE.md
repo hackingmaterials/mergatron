@@ -293,7 +293,7 @@ fix" is on; if 5 is no and the mode isn't mayhem, add that line back.
 --edit-github yes` removes `protected = .github/*`, and is the default in
 mayhem. The `protected` lines after it always stay: GitHub doesn't let the
 Claude app write `.github/workflows/`, and the bots must not change their
-own files (`.github/mergatron*`, `.github/autofix*`) or `CODEOWNERS`.
+own files (`.github/mergatron*`, which covers the autofix files) or `CODEOWNERS`.
 
 `setup.sh` prints the setup checklist; put it in your report.
 
@@ -364,7 +364,7 @@ Write the answers to the style question from step 1:
   in it, not remove it.
 - **Code:** each answer that differs from a default is one bullet under
   "Code style for this repo", in "Make the change" in
-  `output/REPO/.github/autofix_rules.md`. The "Never" list there still
+  `output/REPO/.github/mergatron_autofix_rules.md`. The "Never" list there still
   wins.
 
 Where they kept every default, leave "None listed yet."
@@ -391,8 +391,8 @@ Put each rule where it fits:
 | Rules for contributors | "Contribution requirements" in `mergatron_rules.md` |
 | Who handles which area | "Area owners" in `mergatron_rules.md`. Only handles the person gives, with write access. |
 | How the bot writes comments | "Style for this repo" in `mergatron_rules.md` |
-| How the bot writes code | "Code style for this repo" in `autofix_rules.md` |
-| What the bots must never do | "General conduct" in `mergatron_rules.md`, and the "Never" list in `autofix_rules.md` |
+| How the bot writes code | "Code style for this repo" in `mergatron_autofix_rules.md` |
+| What the bots must never do | "General conduct" in `mergatron_rules.md`, and the "Never" list in `mergatron_autofix_rules.md` |
 
 Write only checks the bots can do. The triage bot reads the diff, files,
 PRs, issues, and `git log`, but can't run code, open binary or compressed

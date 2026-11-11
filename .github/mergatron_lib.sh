@@ -1,5 +1,5 @@
 # Shared helpers for the gate scripts, mergatron_guard.sh (merging) and
-# autofix_publish.sh (committing fixes), and for the workflows that read
+# mergatron_autofix_publish.sh (committing fixes), and for the workflows that read
 # mergatron.conf. Source this file; don't run it.
 
 # Print why and stop. Scripts set $who (e.g. "#12") to name the subject.
@@ -40,7 +40,7 @@ load_conf() {
   block_branches=()
   deps_branches=()
   deps_paths=()
-  # Fixing (autofix_publish.sh).
+  # Fixing (mergatron_autofix_publish.sh).
   autofix=""
   autofix_prs=""
   autofix_issues=""
