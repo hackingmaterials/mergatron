@@ -25,6 +25,11 @@
 #   --ci-workflow NAME      a CI workflow whose failures the bot retries, by
 #                           its name: line; repeat for each [every workflow
 #                           in the repo besides mergatron's, found with gh]
+#   --scan on|off           the scan bot reads the repo on a schedule and
+#                           opens issues for real problems it finds [on in
+#                           mayhem, else off]
+#   --scan-cron WHEN        how often it scans, as --cron [weekly]
+#   --max-issues N          issues each scan may open [3]
 #   --edit-github yes|no    the bots may merge and commit changes to .github/,
 #                           except workflows and their own files [yes in
 #                           mayhem, else no]
@@ -39,7 +44,7 @@
 #                 issues, and retries them until CI passes, or commits to
 #                 PRs. Never merges its own work.
 #   mayhem        Also merges anything that passes CI and its review, its
-#                 own fixes included.
+#                 own fixes included, and scans the repo for issues.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -107,6 +112,9 @@ mentions=on
 autofix=on
 retries=3
 ci_workflows=()
+scan=""
+scan_cron=weekly
+max_issues=3
 edit_github=""
 pip_tools=false
 allow_no_ci=no
@@ -122,6 +130,9 @@ while [[ $# -gt 0 ]]; do
     --no-autofix) autofix=off; shift ;;
     --autofix-retries) need "$@"; retries="$2"; shift 2 ;;
     --ci-workflow) need "$@"; ci_workflows+=("$2"); shift 2 ;;
+    --scan) need "$@"; scan="$2"; shift 2 ;;
+    --scan-cron) need "$@"; scan_cron="$2"; shift 2 ;;
+    --max-issues) need "$@"; max_issues="$2"; shift 2 ;;
     --edit-github) need "$@"; edit_github="$2"; shift 2 ;;
     --pip-tools) pip_tools=true; shift ;;
     --allow-no-ci) allow_no_ci=yes; shift ;;
@@ -135,18 +146,43 @@ done
 [[ "$mode" =~ ^(conservative|normal|mayhem)$ ]] || die "--mode must be conservative, normal, or mayhem"
 [[ "$max_prs" =~ ^[1-9][0-9]*$ ]] || die "--max-prs must be a whole number above 0"
 [[ "$mentions" =~ ^(on|off)$ ]] || die "--mentions must be on or off"
-case "$cron" in
-  weekdays) cron_expr="0 16 * * 1-5" ;;
-  daily) cron_expr="0 16 * * *" ;;
-  weekly) cron_expr="0 16 * * 1" ;;
-  6h) cron_expr="0 */6 * * *" ;;
-  never) cron_expr="" ;;
-  *)
-    read -r -a fields <<<"$cron"
-    [[ ${#fields[@]} -eq 5 ]] || die "--cron must be weekdays, daily, weekly, 6h, never, or a 5-field cron expression"
-    cron_expr="$cron"
-    ;;
-esac
+# Print the cron expression for $2 (weekdays, daily, ...), or nothing for
+# never. $1 names the option, for errors.
+cron_for() {
+  local fields
+  case "$2" in
+    weekdays) echo "0 16 * * 1-5" ;;
+    daily) echo "0 16 * * *" ;;
+    weekly) echo "0 16 * * 1" ;;
+    6h) echo "0 */6 * * *" ;;
+    never) ;;
+    *)
+      read -r -a fields <<<"$2"
+      [[ ${#fields[@]} -eq 5 ]] || die "$1 must be weekdays, daily, weekly, 6h, never, or a 5-field cron expression"
+      echo "$2"
+      ;;
+  esac
+}
+# Say when $1 (as for cron_for) runs, for the report.
+when_for() {
+  case "$1" in
+    weekdays) echo "weekdays at 9am Pacific" ;;
+    daily) echo "daily at 9am Pacific" ;;
+    weekly) echo "Mondays at 9am Pacific" ;;
+    6h) echo "every 6 hours" ;;
+    never) echo "never (only when tagged or run by hand)" ;;
+    *) echo "cron \"$1\" (UTC)" ;;
+  esac
+}
+cron_expr=$(cron_for --cron "$cron")
+# (authored by claude, not human ardunn)
+if [[ -z "$scan" ]]; then
+  scan=off
+  [[ "$mode" != mayhem ]] || scan=on
+fi
+[[ "$scan" =~ ^(on|off)$ ]] || die "--scan must be on or off"
+[[ "$max_issues" =~ ^[1-9][0-9]*$ ]] || die "--max-issues must be a whole number above 0"
+scan_cron_expr=$(cron_for --scan-cron "$scan_cron")
 [[ "$mode" != conservative ]] || autofix=off
 [[ "$retries" =~ ^[0-9]+$ ]] || die "--autofix-retries must be a whole number (0 = never)"
 [[ "$autofix" == on ]] || retries=0
@@ -212,6 +248,7 @@ if [[ "$mode" != conservative ]]; then
     files+=(mergatron_autofix_rules.md mergatron_autofix_publish.sh workflows/mergatron_autofix.yml)
   fi
 fi
+if [[ "$scan" == on ]]; then files+=(mergatron_scan_rules.md mergatron_issue.sh workflows/mergatron_scan.yml); fi
 if [[ "$pip_tools" == true ]]; then files+=(workflows/upgrade-dependencies.yml); fi
 
 # Copy into a fresh output folder. It becomes the repository's .github/, so
@@ -226,7 +263,7 @@ fi
 mkdir -p "$out/workflows"
 cd "$out"
 for f in "${files[@]}"; do cp "$src/$f" "$f"; done
-for f in mergatron_comment.sh mergatron_guard.sh mergatron_autofix_publish.sh; do
+for f in mergatron_comment.sh mergatron_guard.sh mergatron_autofix_publish.sh mergatron_issue.sh; do
   if [[ -f "$f" ]]; then chmod +x "$f"; fi
 done
 
@@ -238,6 +275,17 @@ set_line "$conf" "mentions = " "mentions = $mentions"
 set_line "$conf" "allow_no_ci = " "allow_no_ci = $allow_no_ci"
 if [[ "$mode" != conservative && "$autofix" == off ]]; then set_line "$conf" "# autofix = off" "autofix = off"; fi
 set_line "$conf" "autofix_retries = " "autofix_retries = $retries"
+set_line "$conf" "scan = " "scan = $scan"
+set_line "$conf" "scan_max_issues = " "scan_max_issues = $max_issues"
+# (authored by claude, not human ardunn)
+if [[ "$scan" == on ]]; then
+  if [[ -z "$scan_cron_expr" ]]; then
+    drop_line workflows/mergatron_scan.yml "  schedule:"
+    drop_line workflows/mergatron_scan.yml "    - cron: "
+  else
+    set_line workflows/mergatron_scan.yml "    - cron: " "    - cron: \"$scan_cron_expr\""
+  fi
+fi
 # In mayhem, or when the bot may open PRs, it may edit pyproject.toml.
 # (Conservative already turned autofix off above.)
 if [[ "$mode" == mayhem || "$autofix" == on ]]; then drop_line "$conf" "protected = pyproject.toml"; fi
@@ -293,7 +341,7 @@ set_text "$rules" "{{OTHER_MAINTAINERS}}" "$others"
 
 # Check the result.
 ! grep -n '{{' "$rules" || die "placeholders left in $rules"
-for f in mergatron_lib.sh mergatron_comment.sh mergatron_guard.sh mergatron_autofix_publish.sh; do
+for f in mergatron_lib.sh mergatron_comment.sh mergatron_guard.sh mergatron_autofix_publish.sh mergatron_issue.sh; do
   if [[ -f "$f" ]]; then bash -n "$f" || die "syntax error in $f"; fi
 done
 expected="$mode"
@@ -344,14 +392,7 @@ step() {
   n=$((n + 1))
 }
 
-case "$cron" in
-  weekdays) when="weekdays at 9am Pacific" ;;
-  daily) when="daily at 9am Pacific" ;;
-  weekly) when="Mondays at 9am Pacific" ;;
-  6h) when="every 6 hours" ;;
-  never) when="never (only when tagged or run by hand)" ;;
-  *) when="cron \"$cron_expr\" (UTC)" ;;
-esac
+when=$(when_for "$cron")
 url="https://github.com/$repo"
 
 section "Files"
@@ -376,6 +417,11 @@ if [[ "$mode" != conservative ]]; then
   field "Edit .github/" "$edit_github (never workflows or its own files)"
   field "Merge without CI" "$allow_no_ci (only if the repo has no CI at all)"
 fi
+if [[ "$scan" == on ]]; then
+  field "Scan, open issues" "$(when_for "$scan_cron"), up to $max_issues issues each"
+else
+  field "Scan, open issues" "off"
+fi
 field "Escalates to" "${maintainers[0]}$me_note"
 if [[ ${#maintainers[@]} -gt 1 ]]; then field "Other maintainers" "$others"; fi
 
@@ -390,6 +436,7 @@ cat <<'EOF'
   | "@claude fix" on a PR commits to it                   | no           | yes          | yes        |
   | Retry its own fix PRs until CI passes (up to 3 times) | no           | yes          | yes        |
   | Merge its own fixes                                   | no           | no           | yes        |
+  | Scan the repo weekly, open issues for problems found  | no           | no           | yes        |
   | Always escalate security, cost, protected files,      | yes          | yes          | yes        |
   | domain risk areas                                     |              |              |            |
 EOF

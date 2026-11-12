@@ -51,6 +51,7 @@ before anything else. Do this even if they already named a mode.
 > | "@claude fix" on a PR commits to it | no | yes | yes |
 > | Retry its own fix PRs until CI passes (up to 3 times), then hand them to a maintainer | no | yes | yes |
 > | Merge its own fixes | no | no | yes |
+> | Scan the repo weekly and open issues for problems it finds | no | no | yes |
 > | Always escalate security and cost risks, protected files, domain risk areas | yes | yes | yes |
 >
 > **You can adjust any of this later.** Switch modes by editing the `mode`
@@ -83,12 +84,12 @@ as the default:
 
 - **If yes,** follow every step below, in order.
 - **If no,** use the mode's defaults:
-  - Skip questions 0-6, the two settings, and the auto-adjust question.
+  - Skip questions 0-7, the settings, and the auto-adjust question.
     Treat auto-adjust as no.
   - Ask only the maintainers question at the end of this step, unless the
     person already named maintainers.
   - In step 2, leave out `--cron`, `--max-prs`, `--mentions`,
-    `--autofix-retries`, and `--edit-github`, so
+    `--autofix-retries`, `--scan`, and `--edit-github`, so
     `setup.sh` uses its defaults. Don't write answers into
     `mergatron.conf`.
   - Skip the style question. Still ask the custom guidance question at
@@ -98,7 +99,7 @@ as the default:
 Then ask these questions **one at a time**, in order. Each is yes or no;
 offer the chosen mode's answer as the default. Skip 0a if 0 is no, and 5a
 and 5b if 5 is no. The comment-only questions (0, 0a) come before the ones
-that merge or change code (1-6).
+that merge or change code (1-6), and the scan (7) comes last.
 
 | # | Question | conservative / normal / mayhem |
 |---|---|---|
@@ -112,15 +113,18 @@ that merge or change code (1-6).
 | 5a | Should Claude merge its own issue-fix PRs once CI passes? | no / no / yes |
 | 5b | Should Claude retry its own issue-fix PRs when CI fails? It fixes the PR again, up to 3 times, until CI passes, then merges it (if 5a is yes) or hands it to the maintainer who asked. Each retry is another Claude run. | no / yes / yes |
 | 6 | Should Claude be able to merge and commit changes to `.github/`, such as issue templates and Dependabot config? Workflows and Claude's own rules and settings stay protected either way. | no / no / yes |
+| 7 | Should Claude read the whole repo on a schedule and open issues for real problems it finds: bugs, security problems, and docs that contradict the code? It opens at most 3 per scan, labeled "found by bot", and doesn't fix them by itself; a maintainer can comment "@claude fix" on one. Each scan is one Claude run. | no / no / yes |
 
 Merging a PR after Claude commits to it (4) follows the answer to 3.
 If the mode is conservative and any of 1-6 is yes, switch to normal and
-say why: conservative never merges or commits.
+say why: conservative never merges or commits. The scan (7) only opens
+issues, so it works in every mode.
 
 Pass the answer to 0a to `setup.sh` as `--mentions on` or `--mentions off`,
-the answer to 5b as `--autofix-retries 3` or `--autofix-retries 0`, and the
-answer to 6 as `--edit-github yes` or `--edit-github no`. If the person
-wants a different number of retries, pass that number.
+the answer to 5b as `--autofix-retries 3` or `--autofix-retries 0`, the
+answer to 6 as `--edit-github yes` or `--edit-github no`, and the answer to
+7 as `--scan on` or `--scan off`. If the person wants a different number of
+retries, pass that number.
 
 Then ask about two settings, offering the defaults. If 0 is no, skip
 them: the bot then never sweeps and ignores mentions (`--cron never
@@ -130,6 +134,13 @@ them: the bot then never sweeps and ignores mentions (`--cron never
 |---|---|---|---|
 | How often the bot sweeps open PRs | Weekdays, daily, weekly, every 6 hours, or never (only when tagged) | Weekdays at 9am Pacific | `--cron weekdays\|daily\|weekly\|6h\|never` |
 | How many PRs each sweep may act on | Any whole number | 5; 10 for repos with dozens of open PRs; 3 if dormant | `--max-prs N` |
+
+If 7 is yes, also ask about these two, whatever the answer to 0:
+
+| Setting | Choices | Default | `setup.sh` option |
+|---|---|---|---|
+| How often the bot scans the repo for issues | Weekly, daily, weekdays, or never (only when run by hand) | Weekly, Mondays at 9am Pacific | `--scan-cron weekly\|daily\|weekdays\|never` |
+| How many issues each scan may open | Any whole number above 0 | 3 | `--max-issues N` |
 
 Then ask this, word for word, as yes or no, with no as the default:
 
@@ -256,7 +267,7 @@ In this directory:
 ```sh
 ./setup.sh --repo OWNER/REPO --mode MODE --maintainer @DEFAULT \
   --cron WHEN --max-prs N --mentions on|off --autofix-retries N \
-  --edit-github yes|no
+  --edit-github yes|no --scan on|off --scan-cron WHEN --max-issues N
 ```
 
 Add these as needed:
@@ -402,6 +413,7 @@ Put each rule where it fits:
 | Who handles which area | "Area owners" in `mergatron_rules.md`. Only handles the person gives, with write access. |
 | How the bot writes comments | "Style for this repo" in `mergatron_rules.md` |
 | How the bot writes code | "Code style for this repo" in `mergatron_autofix_rules.md` |
+| What the scan bot looks for, or must skip, when it opens issues | "What to report" in `mergatron_scan_rules.md`, if the scan is on |
 | What the bots must never do | "General conduct" in `mergatron_rules.md`, and the "Never" list in `mergatron_autofix_rules.md` |
 
 Write only checks the bots can do. The triage bot reads the diff, files,
@@ -427,6 +439,8 @@ mode, which never merges or commits.
 | No "@claude fix" on PRs, or on issues | `autofix_prs = off`, `autofix_issues = off`. With both off, delete the autofix files. |
 | The bot to merge its own issue-fix PRs, or not | `merge_own_fixes = yes` or `no` |
 | The bot to retry its own fix PRs more or fewer times when CI fails, or never | `autofix_retries = N`; 0 = never. To turn retries on when they are 0, rerun `setup.sh` with `--autofix-retries N` instead: it also adds the `workflow_run` triggers they need. |
+| The bot to scan the repo and open issues, or to stop | `scan = on` or `off`. To turn it on when the scan files don't exist, rerun `setup.sh` with `--scan on`. |
+| The bot to scan more or less often, or open more or fewer issues | The `cron` line in `.github/workflows/mergatron_scan.yml`; `scan_max_issues`. It can also be run by hand from the Actions tab, with an optional focus. |
 | The bot kept away from more files | More `protected` patterns |
 | The bot kept away from `pyproject.toml`, or allowed to edit it | Add or delete `protected = pyproject.toml`. Setup leaves it out in mayhem or when "@claude fix" opens PRs. |
 | The bot kept away from `.github/`, or allowed to edit it | Add or delete `protected = .github/*`. Setup leaves it out in mayhem or with `--edit-github yes`. Keep the `.github/` lines after it. |

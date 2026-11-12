@@ -109,6 +109,7 @@ Defaults per mode. Adjust in `mergatron.conf`.
 | PR: merge (`pyproject.toml`) | ❌ | ✅ | ✅ |
 | PR: merge (`.github/`, not workflows) | ❌ | ❌ | ✅ |
 | Issue: close (by merging own fix) | ❌ | ❌ | ✅ |
+| Issue: open (weekly scan of the repo, up to 3) | ❌ | ❌ | ✅ |
 
 ## Commands
 

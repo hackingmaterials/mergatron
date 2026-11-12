@@ -50,6 +50,10 @@ load_conf() {
   autofix_max_changed_lines=200
   autofix_paths=()
   autofix_retries=""
+  # (authored by claude, not human ardunn)
+  # Opening issues (mergatron_issue.sh).
+  scan=off
+  scan_max_issues=3
   # Both.
   test_paths=()
   protected=()
@@ -81,6 +85,8 @@ load_conf() {
       autofix_max_changed_lines) autofix_max_changed_lines="$value" ;;
       autofix_paths) autofix_paths+=("$value") ;;
       autofix_retries) autofix_retries="$value" ;;
+      scan) scan="$value" ;;
+      scan_max_issues) scan_max_issues="$value" ;;
       test_paths) test_paths+=("$value") ;;
       protected) protected+=("$value") ;;
       *) fail "unknown setting '$key' in $conf" ;;
