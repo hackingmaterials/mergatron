@@ -49,6 +49,7 @@ before anything else. Do this even if they already named a mode.
 > | Merge anything that passes CI and review | no | no | yes |
 > | "@claude fix" on an issue opens a PR | no | yes, a draft | yes, ready |
 > | "@claude fix" on a PR commits to it | no | yes | yes |
+> | Retry its own fix PRs until CI passes (up to 3 times), then hand them to a maintainer | no | yes | yes |
 > | Merge its own fixes | no | no | yes |
 > | Always escalate security and cost risks, protected files, domain risk areas | yes | yes | yes |
 >
@@ -86,8 +87,8 @@ as the default:
     Treat auto-adjust as no.
   - Ask only the maintainers question at the end of this step, unless the
     person already named maintainers.
-  - In step 2, leave out `--cron`, `--max-prs`, `--mentions`, and
-    `--edit-github`, so
+  - In step 2, leave out `--cron`, `--max-prs`, `--mentions`,
+    `--autofix-retries`, and `--edit-github`, so
     `setup.sh` uses its defaults. Don't write answers into
     `mergatron.conf`.
   - Skip the style question. Still ask the custom guidance question at
@@ -96,8 +97,8 @@ as the default:
 
 Then ask these questions **one at a time**, in order. Each is yes or no;
 offer the chosen mode's answer as the default. Skip 0a if 0 is no, and 5a
-if 5 is no. The comment-only questions (0, 0a) come before the ones that
-merge or change code (1-6).
+and 5b if 5 is no. The comment-only questions (0, 0a) come before the ones
+that merge or change code (1-6).
 
 | # | Question | conservative / normal / mayhem |
 |---|---|---|
@@ -109,6 +110,7 @@ merge or change code (1-6).
 | 4 | Should Claude commit fixes to PRs failing CI or the code guidance, when a maintainer asks ("@claude fix" on the PR)? | no / yes / yes |
 | 5 | Should Claude open PRs fixing issues, when a maintainer asks ("@claude fix" on the issue)? | no / yes / yes |
 | 5a | Should Claude merge its own issue-fix PRs once CI passes? | no / no / yes |
+| 5b | Should Claude retry its own issue-fix PRs when CI fails? It fixes the PR again, up to 3 times, until CI passes, then merges it (if 5a is yes) or hands it to the maintainer who asked. Each retry is another Claude run. | no / yes / yes |
 | 6 | Should Claude be able to merge and commit changes to `.github/`, such as issue templates and Dependabot config? Workflows and Claude's own rules and settings stay protected either way. | no / no / yes |
 
 Merging a PR after Claude commits to it (4) follows the answer to 3.
@@ -116,7 +118,9 @@ If the mode is conservative and any of 1-6 is yes, switch to normal and
 say why: conservative never merges or commits.
 
 Pass the answer to 0a to `setup.sh` as `--mentions on` or `--mentions off`,
-and the answer to 6 as `--edit-github yes` or `--edit-github no`.
+the answer to 5b as `--autofix-retries 3` or `--autofix-retries 0`, and the
+answer to 6 as `--edit-github yes` or `--edit-github no`. If the person
+wants a different number of retries, pass that number.
 
 Then ask about two settings, offering the defaults. If 0 is no, skip
 them: the bot then never sweeps and ignores mentions (`--cron never
@@ -251,10 +255,15 @@ In this directory:
 
 ```sh
 ./setup.sh --repo OWNER/REPO --mode MODE --maintainer @DEFAULT \
-  --cron WHEN --max-prs N --mentions on|off --edit-github yes|no
+  --cron WHEN --max-prs N --mentions on|off --autofix-retries N \
+  --edit-github yes|no
 ```
 
 Add these as needed:
+- **`--ci-workflow NAME`, repeated.** Only if `setup.sh` says it found no
+  CI workflows (it looks them up with `gh`, which needs access to the
+  repo). NAME is the `name:` line of each workflow file that tests PRs.
+  Without any, retries (5b) are off.
 - **`--maintainer @HANDLE`, repeated.** The handles the person confirmed
   in step 1. The first is who the bot escalates to; with auto-adjust, the
   default is the person who merged the most of others' PRs in the last 12
@@ -276,7 +285,8 @@ sections you or the person filled in back from there.
 Then write the answers to questions 1-5a into
 `output/REPO/.github/mergatron.conf`, so the file says exactly what was
 chosen. If the person skipped the questions, leave the file as `setup.sh`
-wrote it.
+wrote it. `setup.sh` already wrote 5b as `autofix_retries`, together with
+the workflow triggers retries need; don't change that line by hand.
 
 | Answer | Line |
 |---|---|
@@ -416,6 +426,7 @@ mode, which never merges or commits.
 | Different kinds of PR merged | `merge = docs`, `deps`, `tested`, `reviewed`, or `none`. Repeat for several; the list replaces the mode's. |
 | No "@claude fix" on PRs, or on issues | `autofix_prs = off`, `autofix_issues = off`. With both off, delete the autofix files. |
 | The bot to merge its own issue-fix PRs, or not | `merge_own_fixes = yes` or `no` |
+| The bot to retry its own fix PRs more or fewer times when CI fails, or never | `autofix_retries = N`; 0 = never. To turn retries on when they are 0, rerun `setup.sh` with `--autofix-retries N` instead: it also adds the `workflow_run` triggers they need. |
 | The bot kept away from more files | More `protected` patterns |
 | The bot kept away from `pyproject.toml`, or allowed to edit it | Add or delete `protected = pyproject.toml`. Setup leaves it out in mayhem or when "@claude fix" opens PRs. |
 | The bot kept away from `.github/`, or allowed to edit it | Add or delete `protected = .github/*`. Setup leaves it out in mayhem or with `--edit-github yes`. Keep the `.github/` lines after it. |

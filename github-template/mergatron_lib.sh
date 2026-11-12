@@ -49,6 +49,7 @@ load_conf() {
   autofix_max_files=10
   autofix_max_changed_lines=200
   autofix_paths=()
+  autofix_retries=""
   # Both.
   test_paths=()
   protected=()
@@ -79,6 +80,7 @@ load_conf() {
       autofix_max_files) autofix_max_files="$value" ;;
       autofix_max_changed_lines) autofix_max_changed_lines="$value" ;;
       autofix_paths) autofix_paths+=("$value") ;;
+      autofix_retries) autofix_retries="$value" ;;
       test_paths) test_paths+=("$value") ;;
       protected) protected+=("$value") ;;
       *) fail "unknown setting '$key' in $conf" ;;
@@ -109,5 +111,60 @@ load_conf() {
   if [[ "$mode" == conservative ]]; then
     autofix=off autofix_prs=off autofix_issues=off merge_own_fixes=no
   fi
+  # (authored by claude, not human ardunn)
+  # Retries need issue fixes: the bot only retries its own autofix/issue-* PRs.
+  [[ -n "$autofix_retries" ]] || autofix_retries=3
+  [[ "$autofix_issues" == on ]] || autofix_retries=0
   return 0
+}
+
+# (authored by claude, not human ardunn)
+# Read a PR's JSON (with statusCheckRollup) on stdin and print the state of
+# its checks: none, pending, failed (a check failed and none are still
+# running), passed (all green), or other (e.g. cancelled, or waiting for
+# approval). Green means what mergatron_guard.sh accepts.
+ci_state() {
+  jq -r '[.statusCheckRollup[]?
+      | (((.conclusion // "") | if . == "" then null else . end) // .status // .state // "")
+      | ascii_upcase] as $r
+    | if ($r | length) == 0 then "none"
+      elif any($r[]; IN("QUEUED", "IN_PROGRESS", "PENDING", "EXPECTED", "WAITING", "REQUESTED")) then "pending"
+      elif any($r[]; IN("FAILURE", "TIMED_OUT", "STARTUP_FAILURE", "ERROR")) then "failed"
+      elif all($r[]; IN("SUCCESS", "NEUTRAL", "SKIPPED")) then "passed"
+      else "other" end'
+}
+
+# (authored by claude, not human ardunn)
+# The bot keeps its state for an autofix PR in a hidden line of the PR body:
+#   <!-- mergatron: requester=<handle> retries=<n> -->
+# Read a PR body on stdin and print the value of key $1 from its last such
+# line, or nothing.
+marker_value() {
+  local line
+  line=$(grep -oE '<!-- mergatron: [^>]*-->' | tail -n 1 || true)
+  sed -nE "s/.*[[:space:]]$1=([A-Za-z0-9_-]+).*/\1/p" <<<"$line"
+}
+
+# (authored by claude, not human ardunn)
+# Replay the bot's earlier attempt, the branch $1 (e.g. origin/autofix/issue-5),
+# onto the checked-out commit, as one local commit that is never pushed.
+# The publish script later commits the whole change, earlier attempt
+# included, onto the commit it started from. Parts that conflict keep
+# conflict markers for Claude to resolve. Prints the files with conflicts.
+# Returns 1, changing nothing, if there is nothing to replay or it can't be
+# applied at all.
+replay_attempt() {
+  local branch="$1" patch base
+  base=$(git merge-base HEAD "$branch") || return 1
+  patch=$(mktemp)
+  git diff --binary "$base" "$branch" >"$patch"
+  git apply --3way "$patch" >/dev/null 2>&1 || true
+  rm -f "$patch"
+  git diff --name-only --diff-filter=U
+  git add -A
+  if git diff --cached --quiet; then
+    return 1
+  fi
+  git -c user.name=mergatron -c user.email=mergatron@users.noreply.github.com \
+    commit -q --no-verify -m "Earlier attempt from $branch, replayed (not pushed)"
 }

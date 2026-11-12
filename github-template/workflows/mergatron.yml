@@ -15,13 +15,26 @@ on:
   # "@claude sweep" (or "@claude cron") runs the scheduled sweep now.
   issue_comment:
     types: [created]
+  # (authored by claude, not human ardunn) CI finished on one of the bot's
+  # own fix PRs: once all of it passes, review that PR now. setup.sh lists
+  # the repo's CI workflows here, by name, or deletes this block when
+  # autofix_retries is 0.
+  workflow_run:
+    workflows: ["ci"]
+    types: [completed]
+    branches: ["autofix/issue-*"]
 
 jobs:
   triage:
     # Only comments from people (not bots) that mention @claude, except the
     # "@claude fix" command, which mergatron_autofix.yml handles with the same test.
+    # CI runs count only on branches in this repository, not on forks.
     if: >-
-      github.event_name != 'issue_comment' || (
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (
+        github.event_name == 'workflow_run' &&
+        github.event.workflow_run.head_repository.full_name == github.repository
+      ) || (
+        github.event_name == 'issue_comment' &&
         github.event.comment.user.type != 'Bot' &&
         contains(github.event.comment.body, '@claude') &&
         !(
@@ -36,6 +49,7 @@ jobs:
     concurrency:
       group: >-
         mergatron-${{
+          github.event_name == 'workflow_run' && github.event.workflow_run.head_branch ||
           (startsWith(github.event.comment.body, '@claude sweep') ||
            startsWith(github.event.comment.body, '@claude cron'))
           && 'scheduled' || github.event.issue.number || 'scheduled' }}
@@ -60,12 +74,18 @@ jobs:
       # Reads the settings. A mention runs only if it comes from a maintainer
       # (write access) and mentions are on; otherwise this run does nothing.
       # "@claude sweep" or "@claude cron" alone turns the mention into a sweep.
+      # (authored by claude, not human ardunn)
+      # A CI run on the bot's own PR runs only once every check on the PR has
+      # passed, the PR is still at the commit CI tested, and retries are on.
       - name: Decide whether to run
         id: settings
         env:
           GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
           COMMENTER: ${{ github.event.comment.user.login }}
           BODY: ${{ github.event.comment.body }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           source .github/mergatron_lib.sh
           load_conf .github/mergatron.conf
@@ -87,6 +107,27 @@ jobs:
             elif [[ "$mentions" == off ]]; then
               echo "Mentions are off in mergatron.conf; ignoring."
               run=false
+            fi
+          fi
+          if [[ "$trigger" == workflow_run ]]; then
+            trigger=ci_passed
+            pr=$(gh pr list -R "$REPO" --head "$HEAD_BRANCH" --state open \
+              --json number,headRefOid,isCrossRepository,statusCheckRollup \
+              --jq '[.[] | select(.isCrossRepository | not)][0] // empty')
+            if [[ ! "$autofix_retries" =~ ^[1-9][0-9]*$ ]]; then
+              echo "autofix_retries is '$autofix_retries'; the sweep handles this PR."
+              run=false
+            elif [[ ! "$HEAD_BRANCH" =~ ^autofix/issue-[0-9]+$ || -z "$pr" ]]; then
+              echo "No open bot PR from $HEAD_BRANCH; nothing to do."
+              run=false
+            elif [[ $(jq -r .headRefOid <<<"$pr") != "$HEAD_SHA" ]]; then
+              echo "The PR moved on since this CI run; nothing to do."
+              run=false
+            elif [[ $(ci_state <<<"$pr") != passed ]]; then
+              echo "CI on the PR is $(ci_state <<<"$pr"), not passed; nothing to do yet."
+              run=false
+            else
+              echo "pr=$(jq -r .number <<<"$pr")" >>"$GITHUB_OUTPUT"
             fi
           fi
           echo "trigger=$trigger" >>"$GITHUB_OUTPUT"
@@ -129,6 +170,8 @@ jobs:
                  ${{ github.event.comment.html_url }} on #${{ github.event.issue.number }}
                  (a ${{ github.event.issue.pull_request && 'PR' || 'issue' }}). Handle only that, as
                  "When a maintainer tags you" in the rules says.
+               - If `ci_passed`: CI just passed on #${{ steps.settings.outputs.pr }}, the autofix bot's own
+                 PR. Handle only that PR, as the rules say, even if it is a draft. Don't reply to anyone.
                - Otherwise (`schedule`, `workflow_dispatch`, or `sweep`, which is maintainer
                  @${{ github.event.comment.user.login }} asking for a sweep now; don't reply to that
                  comment): list open PRs, newest first:

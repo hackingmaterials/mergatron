@@ -104,6 +104,7 @@ Defaults per mode. Adjust in `mergatron.conf`.
 | PR: merge (small, tested) | ❌ | ✅ | ✅ |
 | PR: merge (anything passing CI + review) | ❌ | ❌ | ✅ |
 | PR: merge (outside contributors) | ❌ | ✅ | ✅ |
+| PR: retry own fixes until CI passes (up to 3 times) | ❌ | ✅ | ✅ |
 | PR: merge (own fixes) | ❌ | ❌ | ✅ |
 | PR: merge (`pyproject.toml`) | ❌ | ✅ | ✅ |
 | PR: merge (`.github/`, not workflows) | ❌ | ❌ | ✅ |

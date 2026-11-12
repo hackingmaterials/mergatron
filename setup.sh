@@ -19,6 +19,12 @@
 #   --max-prs N             PRs each sweep may act on [5]
 #   --mentions on|off       maintainers can tag "@claude" on issues and PRs [on]
 #   --no-autofix            no "@claude fix" in normal or mayhem mode
+#   --autofix-retries N     when CI fails on the bot's own issue-fix PR, fix
+#                           it again up to N times, then hand it to a person;
+#                           0 = never [3]
+#   --ci-workflow NAME      a CI workflow whose failures the bot retries, by
+#                           its name: line; repeat for each [every workflow
+#                           in the repo besides mergatron's, found with gh]
 #   --edit-github yes|no    the bots may merge and commit changes to .github/,
 #                           except workflows and their own files [yes in
 #                           mayhem, else no]
@@ -30,7 +36,8 @@
 #   conservative  Code review only: comments, labels, escalations.
 #   normal        Also merges easy PRs (docs, dependency upgrades, small
 #                 changes with tests); "@claude fix" opens draft PRs for
-#                 issues or commits to PRs. Never merges its own work.
+#                 issues, and retries them until CI passes, or commits to
+#                 PRs. Never merges its own work.
 #   mayhem        Also merges anything that passes CI and its review, its
 #                 own fixes included.
 set -euo pipefail
@@ -65,6 +72,20 @@ drop_line() {
   mv "$1.tmp" "$1"
 }
 
+# (authored by claude, not human ardunn)
+# Delete the lines of file $1 from the one line that starts with $2 through
+# the next line that starts with $3.
+drop_block() {
+  local n
+  n=$(PREFIX="$2" awk 'index($0, ENVIRON["PREFIX"]) == 1 { n++ } END { print n + 0 }' "$1")
+  [[ "$n" -eq 1 ]] || die "expected one line starting with '$2' in $1, found $n"
+  START="$2" END="$3" awk '
+    !skip && index($0, ENVIRON["START"]) == 1 { skip = 1 }
+    !skip { print }
+    skip && index($0, ENVIRON["END"]) == 1 { skip = 0 }' "$1" >"$1.tmp"
+  mv "$1.tmp" "$1"
+}
+
 # Replace every "$2" in file $1 by $3.
 set_text() {
   OLD="$2" NEW="$3" awk '{
@@ -84,6 +105,8 @@ cron=weekdays
 max_prs=5
 mentions=on
 autofix=on
+retries=3
+ci_workflows=()
 edit_github=""
 pip_tools=false
 allow_no_ci=no
@@ -97,6 +120,8 @@ while [[ $# -gt 0 ]]; do
     --max-prs) need "$@"; max_prs="$2"; shift 2 ;;
     --mentions) need "$@"; mentions="$2"; shift 2 ;;
     --no-autofix) autofix=off; shift ;;
+    --autofix-retries) need "$@"; retries="$2"; shift 2 ;;
+    --ci-workflow) need "$@"; ci_workflows+=("$2"); shift 2 ;;
     --edit-github) need "$@"; edit_github="$2"; shift 2 ;;
     --pip-tools) pip_tools=true; shift ;;
     --allow-no-ci) allow_no_ci=yes; shift ;;
@@ -123,6 +148,8 @@ case "$cron" in
     ;;
 esac
 [[ "$mode" != conservative ]] || autofix=off
+[[ "$retries" =~ ^[0-9]+$ ]] || die "--autofix-retries must be a whole number (0 = never)"
+[[ "$autofix" == on ]] || retries=0
 [[ -z "$edit_github" || "$edit_github" =~ ^(yes|no)$ ]] || die "--edit-github must be yes or no"
 if [[ -z "$edit_github" ]]; then
   edit_github=no
@@ -155,6 +182,26 @@ if [[ ${#maintainers[@]} -eq 0 ]]; then
   [[ -n "$me" ]] || die "pass --maintainer @handle: who the bot escalates to"
   maintainers=("@$me")
   me_note=" (you; change with --maintainer)"
+fi
+
+# (authored by claude, not human ardunn)
+# The CI workflows whose failures the bot retries. By default, every
+# workflow in the repo besides mergatron's own (old names included); only
+# their runs on the bot's autofix/issue-* branches start anything.
+ci_note=""
+if [[ "$retries" -gt 0 && ${#ci_workflows[@]} -eq 0 ]]; then
+  if $have_gh; then
+    while IFS= read -r name; do
+      [[ -z "$name" ]] || ci_workflows+=("$name")
+    done < <(gh api "repos/$repo/actions/workflows?per_page=100" --jq '.workflows[]
+      | select(.path | startswith(".github/workflows/"))
+      | select(.path | test("/(mergatron[^/]*|autotriage|autofix|upgrade-dependencies)[.]ya?ml$") | not)
+      | .name' 2>/dev/null || true)
+  fi
+  if [[ ${#ci_workflows[@]} -eq 0 ]]; then
+    retries=0
+    ci_note="Found no CI workflows in $repo, so retries are off. To turn them on, rerun with --ci-workflow NAME for each CI workflow."
+  fi
 fi
 
 # Choose the files for the mode.
@@ -190,6 +237,7 @@ set_line "$conf" "max_prs_per_run = " "max_prs_per_run = $max_prs"
 set_line "$conf" "mentions = " "mentions = $mentions"
 set_line "$conf" "allow_no_ci = " "allow_no_ci = $allow_no_ci"
 if [[ "$mode" != conservative && "$autofix" == off ]]; then set_line "$conf" "# autofix = off" "autofix = off"; fi
+set_line "$conf" "autofix_retries = " "autofix_retries = $retries"
 # In mayhem, or when the bot may open PRs, it may edit pyproject.toml.
 # (Conservative already turned autofix off above.)
 if [[ "$mode" == mayhem || "$autofix" == on ]]; then drop_line "$conf" "protected = pyproject.toml"; fi
@@ -207,6 +255,25 @@ if [[ "$mode" == conservative ]]; then
   # Conservative never merges, so the bot doesn't get the merge guard.
   set_text "$wf" ",Bash(.github/mergatron_guard.sh:*)" ""
 fi
+
+# (authored by claude, not human ardunn)
+# Both workflows start when CI finishes on the bot's own PRs. List the CI
+# workflows there, as quoted YAML strings, or drop the trigger when retries
+# are off.
+ci_list=""
+for name in ${ci_workflows[@]+"${ci_workflows[@]}"}; do
+  q="${name//\\/\\\\}"
+  q="${q//\"/\\\"}"
+  ci_list+="${ci_list:+, }\"$q\""
+done
+for f in workflows/mergatron.yml workflows/mergatron_autofix.yml; do
+  [[ -f "$f" ]] || continue
+  if [[ "$retries" -gt 0 ]]; then
+    set_line "$f" "    workflows: " "    workflows: [$ci_list]"
+  else
+    drop_block "$f" "  # (authored by claude, not human ardunn) CI finished" '    branches: ["autofix/issue-*"]'
+  fi
+done
 
 rules=mergatron_rules.md
 repo_line="$repo"
@@ -298,6 +365,14 @@ field "PRs per sweep" "up to $max_prs"
 field '"@claude" mentions' "$mentions"
 if [[ "$mode" != conservative ]]; then
   field '"@claude fix"' "$autofix"
+  if [[ "$autofix" == on ]]; then
+    if [[ "$retries" -gt 0 ]]; then
+      ci_names=$(printf '%s, ' "${ci_workflows[@]}")
+      field "Retry own fix PRs" "up to $retries times when CI fails (${ci_names%, })"
+    else
+      field "Retry own fix PRs" "no"
+    fi
+  fi
   field "Edit .github/" "$edit_github (never workflows or its own files)"
   field "Merge without CI" "$allow_no_ci (only if the repo has no CI at all)"
 fi
@@ -313,6 +388,7 @@ cat <<'EOF'
   | Merge anything that passes CI and review              | no           | no           | yes        |
   | "@claude fix" on an issue opens a PR                  | no           | yes, a draft | yes, ready |
   | "@claude fix" on a PR commits to it                   | no           | yes          | yes        |
+  | Retry its own fix PRs until CI passes (up to 3 times) | no           | yes          | yes        |
   | Merge its own fixes                                   | no           | no           | yes        |
   | Always escalate security, cost, protected files,      | yes          | yes          | yes        |
   | domain risk areas                                     |              |              |            |
@@ -348,6 +424,7 @@ fi
 note "If $repo already has other workflows that run Claude, make sure they don't answer the same \"@claude\" comments."
 note "If you rerun setup.sh with a different mode, delete mergatron files the new mode no longer lists from the repo."
 if [[ -n "$lint_note" ]]; then note "$lint_note"; fi
+if [[ -n "$ci_note" ]]; then note "$ci_note"; fi
 
 # The API key: check the repo has it, and offer to set it.
 section "Anthropic API key"
