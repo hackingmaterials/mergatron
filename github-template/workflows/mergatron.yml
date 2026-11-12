@@ -137,7 +137,9 @@ jobs:
                  ${{ steps.settings.outputs.max_prs }} PRs this run, then stop. PRs you skip without acting
                  (drafts, no new activity since your last comment) do not count toward the limit.
             3. For each PR, inspect it with `gh pr view <n> --comments`, `gh pr diff <n>`,
-               and `gh pr checks <n>`. Read any issue it fixes with `gh issue view <n> --comments`.
+               and `gh pr checks <n>`. For a failed check, read its log with
+               `gh run view <run-id> --log-failed` (the run ID is in the check's link).
+               Read any issue it fixes with `gh issue view <n> --comments`.
                Read the surrounding source in this checkout, and its `git log`/`git blame`,
                when you need context to judge the change.
             4. Take exactly one action per PR as the rules file specifies. Post every comment with
@@ -148,5 +150,5 @@ jobs:
                List any PRs left unprocessed because of the limit.
           claude_args: >-
             --max-turns 150
-            --allowedTools "Read,Grep,Glob,Bash(gh pr list:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr checks:*),Bash(gh pr edit:*),Bash(gh issue list:*),Bash(gh issue view:*),Bash(.github/mergatron_comment.sh:*),Bash(git log:*),Bash(git blame:*),Bash(.github/mergatron_guard.sh:*)"
+            --allowedTools "Read,Grep,Glob,Bash(gh pr list:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr checks:*),Bash(gh run view:*),Bash(gh pr edit:*),Bash(gh issue list:*),Bash(gh issue view:*),Bash(.github/mergatron_comment.sh:*),Bash(git log:*),Bash(git blame:*),Bash(.github/mergatron_guard.sh:*)"
             --disallowedTools "Edit,Write,MultiEdit,NotebookEdit"

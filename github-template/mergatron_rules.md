@@ -224,7 +224,8 @@ the PR:
   match the diff
 - **Changes behavior without tests**, or fixes a bug without a regression test
 - Misses a contribution requirement above
-- Has failing CI. Summarize the failure and point to the likely cause. First
+- Has failing CI. Read the failed log (`gh run view <run-id> --log-failed`),
+  then summarize the failure and point to the likely cause. First
   check whether the same check also fails on the default branch, or failed
   because a network service was down. If so, say the failure isn't the
   contributor's fault.

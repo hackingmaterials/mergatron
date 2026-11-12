@@ -395,8 +395,8 @@ Put each rule where it fits:
 | What the bots must never do | "General conduct" in `mergatron_rules.md`, and the "Never" list in `mergatron_autofix_rules.md` |
 
 Write only checks the bots can do. The triage bot reads the diff, files,
-PRs, issues, and `git log`, but can't run code, open binary or compressed
-files, or fetch web pages. Where guidance needs more, say so in the rule,
+PRs, issues, CI logs, and `git log`, but can't run code, open binary or
+compressed files, or fetch web pages. Where guidance needs more, say so in the rule,
 e.g. "judge the results from the source that produced them".
 
 When unsure about a rule, choose the more restrictive version and list it
