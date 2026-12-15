@@ -106,4 +106,21 @@ grep -q 'never delete `output/REPO/`' CUSTOMIZE.md || fail "CUSTOMIZE.md doesn't
 grep -q 'update the mergatron files for' README.md || fail "README.md doesn't give the update prompt"
 [[ -f github-template/MY_PREFERENCES.md ]] || fail "no github-template/MY_PREFERENCES.md"
 
+# [authored by claude, not human ardunn] The guidance also has the agent ask
+# about an earlier setup first, ask one question per message instead of
+# handing over the question tables, and record answers word for word.
+flat=$(tr -s ' \n' ' ' <CUSTOMIZE.md)
+grep -qF "This is always your first question" <<<"$flat" ||
+  fail "CUSTOMIZE.md doesn't make the earlier-setup question the first one"
+grep -qF 'Do you have a `MY_PREFERENCES.md`, or other mergatron files for it' <<<"$flat" ||
+  fail "CUSTOMIZE.md doesn't ask about an earlier setup when it finds none"
+grep -q '^## Walk the person through it' CUSTOMIZE.md || fail "CUSTOMIZE.md has no walk-through section"
+grep -qF "**One question per message.**" <<<"$flat" || fail "CUSTOMIZE.md doesn't say one question per message"
+grep -qF "Never show the person the table of questions 0-7" <<<"$flat" ||
+  fail "CUSTOMIZE.md doesn't keep the question tables from the person"
+grep -qF "the person's answer in their exact words, in quotes" <<<"$flat" ||
+  fail "CUSTOMIZE.md doesn't say to record answers word for word"
+grep -qF "Record only what the person said." <<<"$flat" ||
+  fail "CUSTOMIZE.md doesn't keep the agent's own text out of the answers"
+
 exit $failed

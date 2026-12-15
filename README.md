@@ -97,7 +97,8 @@ Run `/install-github-app` in Claude Code, from your repo, so the bot posts as
 ## Updating later
 
 `MY_PREFERENCES.md` saves every choice from setup: the `setup.sh` options, and
-under "Customizations", your answers and each change made to the files. After
+under "Customizations", your answers in your own words and each change made to
+the files. After
 pulling a newer mergatron, reuse it instead of answering again:
 
 ```markdown

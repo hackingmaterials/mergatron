@@ -32,8 +32,9 @@ over these doesn't remove the ones an update no longer makes, so
 
 ## Customizations
 
-Answers and changes beyond the setup options: what an agent following
-`CUSTOMIZE.md` did to these files. An update makes them again. `setup.sh`
-only carries this section over.
+Beyond the setup options: your answers, in your exact words, and what an
+agent following `CUSTOMIZE.md` changed in these files to carry them out.
+An update makes the changes again. `setup.sh` only carries this section
+over.
 
 Nothing recorded yet.

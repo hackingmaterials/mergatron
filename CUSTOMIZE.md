@@ -9,25 +9,71 @@ copies the folder into their repo afterwards.
 
 REPO below is the part of `OWNER/REPO` after the slash.
 
-**First, look for saved preferences.** Every setup saves the choices made
-in a `MY_PREFERENCES.md`, so a later update doesn't ask them again. Always
-check the repo's own copy, even if `output/` has one: the repo's copy is
-the one in use, and `output/` may hold an older run's. A 404 means the repo
-has none:
+**First, look for saved preferences, and ask the person about them.** Every
+setup saves the choices made in a `MY_PREFERENCES.md`, so a later update
+doesn't ask them again. Always check the repo's own copy, even if `output/`
+has one: the repo's copy is the one in use, and `output/` may hold an older
+run's. A 404 means the repo has none:
 
 `gh api -H "Accept: application/vnd.github.raw" repos/OWNER/REPO/contents/.github/MY_PREFERENCES.md`
 
+Repos set up before `MY_PREFERENCES.md` existed have mergatron files
+without one. List the repo's `.github/` and look for `mergatron.conf`, or
+`autotriage.conf` from before the rename:
+
+`gh api repos/OWNER/REPO/contents/.github --jq '.[].name'`
+
+Then ask the person. This is always your first question, alone in its
+message, unless they asked to update or already named the file to use. Say
+what you found, and ask the question for it:
+
+| You found | Ask |
+|---|---|
+| The repo's `MY_PREFERENCES.md` | OWNER/REPO has a `MY_PREFERENCES.md` from an earlier mergatron setup. Do you want to start from it, or start fresh? |
+| Mergatron files, but no `MY_PREFERENCES.md` | OWNER/REPO already has mergatron files, but no `MY_PREFERENCES.md`. Do you have one for it somewhere else, e.g. on another branch or on your computer? If not, I'll offer the settings it uses now as the defaults. |
+| Neither, or you couldn't read the repo | I found no earlier mergatron setup in OWNER/REPO. Do you have a `MY_PREFERENCES.md`, or other mergatron files for it, somewhere else that I should start from? |
+
 Then:
-- **If the person asked to update,** follow "Update from saved
-  preferences" below. Use the file they name, else the repo's copy, else
+- **If the person asked to update, or wants to start from a
+  `MY_PREFERENCES.md`,** follow "Update from saved preferences" below. Use
+  the file they name, else the repo's copy, else
   `output/REPO/.github/MY_PREFERENCES.md`. But if they say they already
   ran `setup.sh`, use the one in `output/REPO/.github/`: it is the newer
   one.
-- **If the repo has a copy, but they didn't ask to update,** ask whether
-  to reuse it. If yes, follow "Update from saved preferences".
+- **If the repo has mergatron files, and there is no `MY_PREFERENCES.md`
+  for it anywhere,** read its `.github/mergatron.conf` and the `cron` line
+  of its `.github/workflows/mergatron.yml`. Then go on as for a new setup:
+  ask every question, and offer what the repo uses now as each default.
+  Say when a default comes from there.
 - **Otherwise,** check for existing output. Don't ask any question that
   "Customizations" in `output/REPO/.github/MY_PREFERENCES.md` already
   answers.
+
+## Walk the person through it
+
+This is mandatory, however you were asked ("set up", "walk me through",
+"just do it"), and also when the files already exist.
+
+- **One question per message.** Ask it, then stop and wait for the answer
+  before you ask the next. Never put two questions in one message, and
+  never give the person a list or a table of questions to answer.
+- **The question tables in this file are your script, not a form.** Never
+  show the person the table of questions 0-7 or the settings tables. Ask
+  each row as its own question, in order, with its default.
+- **The person sees a table only where this file says to show one:** the
+  mode table, the table of who can trigger the bot, and the two style
+  tables. Each comes with one question.
+- **Ask every question that applies.** Don't skip one because you think
+  you know the answer, because you found it in the repo, or because the
+  person seems in a hurry. Only the person skips questions: with a no to
+  the fine-tune question, with saved preferences that already answer them,
+  or by telling you to stop asking. Then use the defaults for the rest,
+  and say which those are.
+- **Don't run `setup.sh` or edit the files until the questions are done,**
+  except in "Update from saved preferences", which makes the files first.
+- **Keep what the person says, word for word.** You record their answers
+  in their exact words (step 5), so don't reword them in your head as you
+  go.
 
 **Then, check for existing output.** Look for `output/REPO/.github/`.
 - **If it exists,** those are the files to customize. Don't run `setup.sh`
@@ -38,7 +84,7 @@ Then:
      use.
   3. Ask the fine-tune question from step 1. If no, go on to item 6.
   4. Ask the auto-adjust question from step 1.
-  5. Ask the style question from the end of step 1.
+  5. Ask the two style questions from the end of step 1.
   6. Ask the custom guidance question from the end of step 1. Always ask
      it, even if the person said no to fine-tuning.
   7. Make any changes the person asks for by editing those files (step 4),
@@ -58,9 +104,11 @@ Ground rules:
   history), and record it in the report. Never guess a maintainer handle.
 - When unsure, choose the more restrictive option and list it under
   "Questions for you" in the report.
-- Record every answer and every change you make to the generated files
-  under "Customizations" in `output/REPO/.github/MY_PREFERENCES.md` (step
-  5). An update makes them again from there.
+- Record every answer, in the person's exact words, and every change you
+  make to the generated files under "Customizations" in
+  `output/REPO/.github/MY_PREFERENCES.md` (step 5). An update makes them
+  again from there. Never record as the person's something they didn't
+  say.
 - Make new files only with `setup.sh`, and never delete `output/REPO/` or
   its `.github/` yourself. A rerun moves the last run's `.github/` to
   `.github.previous/` (replacing any older one) and writes a fresh one, so
@@ -97,7 +145,8 @@ mergatron changed, without asking the person again.
    section moved, put it where it fits now. If it no longer applies, e.g.
    the new files already do it, leave it out and say so in the report.
 4. **Ask only what's new.** Ask only the questions from step 1 that
-   "Customizations" doesn't answer, e.g. ones added since. Don't read the
+   "Customizations" doesn't answer, e.g. ones added since, one per
+   message. Don't read the
    repo for auto-adjust again unless the person asks.
 5. **Record, check, and report** (step 5). In the report, list what you
    made again, what you left out and why, any new answers, and the files
@@ -105,8 +154,8 @@ mergatron changed, without asking the person again.
 
 ## 1. Pick the mode and settings
 
-Always show the person this table and the note under it, word for word,
-before anything else. Do this even if they already named a mode.
+Always start this step by showing the person this table and the note
+under it, word for word. Do this even if they already named a mode.
 
 > | | conservative | normal | mayhem |
 > |---|---|---|---|
@@ -158,7 +207,7 @@ as the default:
     `--autofix-retries`, `--scan`, and `--edit-github`, so
     `setup.sh` uses its defaults. Don't write answers into
     `mergatron.conf`.
-  - Skip the style question. Still ask the custom guidance question at
+  - Skip the style questions. Still ask the custom guidance question at
     the end of this step.
   - In step 3, do only "Write the custom guidance", then go on to step 5.
 
@@ -192,7 +241,8 @@ answer to 6 as `--edit-github yes` or `--edit-github no`, and the answer to
 7 as `--scan on` or `--scan off`. If the person wants a different number of
 retries, pass that number.
 
-Then ask about two settings, offering the defaults. If 0 is no, skip
+Then ask about two settings, one per message, offering the defaults. If 0
+is no, skip
 them: the bot then never sweeps and ignores mentions (`--cron never
 --mentions off`); only "@claude fix" works.
 
@@ -201,7 +251,8 @@ them: the bot then never sweeps and ignores mentions (`--cron never
 | How often the bot sweeps open PRs | Weekdays, daily, weekly, every 6 hours, or never (only when tagged) | Weekdays at 9am Pacific | `--cron weekdays\|daily\|weekly\|6h\|never` |
 | How many PRs each sweep may act on | Any whole number | 5; 10 for repos with dozens of open PRs; 3 if dormant | `--max-prs N` |
 
-If 7 is yes, also ask about these two, whatever the answer to 0:
+If 7 is yes, also ask about these two, one per message, whatever the
+answer to 0:
 
 | Setting | Choices | Default | `setup.sh` option |
 |---|---|---|---|
@@ -221,7 +272,7 @@ Then ask this, word for word, as yes or no, with no as the default:
   `mergatron_rules.md` and `mergatron.conf` as `setup.sh` wrote it. Use
   only maintainer handles the person gives; if they give none, leave out
   `--maintainer` so `setup.sh` uses its default. Still ask the style
-  question.
+  questions.
 - **If yes,** follow every step below.
 
 Then always ask who the bot escalates to, and who else maintains the repo,
@@ -255,24 +306,15 @@ Offer a default and accept "keep the default":
 Pass each handle they confirm as `--maintainer` in step 2, the escalation
 contact first.
 
-### The style question: comment style and code style
+### The style questions: comment style, then code style
 
-Unless the person skipped the questions, always ask this one, even
-when the files already exist or the person seems in a hurry:
+Unless the person skipped the questions, always ask these, even when the
+files already exist or the person seems in a hurry. They are two
+questions, each in its own message with its table of defaults. First:
 
-> Next question: you can change two kinds of style, separately.
->
-> 1. **Comment style:** how the bot writes its reviews and replies on PRs
->    and issues.
-> 2. **Code style:** how the bot writes the code in its "@claude fix"
->    changes.
->
-> The defaults for each are below. Tell me any changes to comment style,
-> code style, or both, or say "keep the defaults".
-
-Then show both tables, each under its heading. If "@claude fix" is off
-for both issues and PRs, the bot never writes code: leave out item 2 and
-the code style table, and ask only about comment style.
+> Next question: comment style. This is how the bot writes its reviews
+> and replies on PRs and issues. The defaults are below. Tell me what to
+> change, or say "keep the defaults".
 
 **Comment style**
 
@@ -288,6 +330,13 @@ the code style table, and ask only about comment style.
 | Sign-off | None, except any wording the AI policy requires |
 | Terms to use or avoid | The repo's own names for its parts, e.g. what it calls its plug-ins |
 | Anything maintainers dislike in bot comments | Nothing listed |
+
+Then, after they answer, the second. If "@claude fix" is off for both
+issues and PRs, the bot never writes code: skip this question.
+
+> Next question: code style. This is how the bot writes the code in its
+> "@claude fix" changes. The defaults are below. Tell me what to change,
+> or say "keep the defaults".
 
 **Code style** (only for "@claude fix")
 
@@ -446,7 +495,7 @@ In `output/REPO/.github/mergatron.conf`:
 
 ### Write the style answers
 
-Write the answers to the style question from step 1:
+Write the answers to the style questions from step 1:
 - **Comments:** each answer that differs from a default is one bullet
   under "Style for this repo", in "Writing comments" in
   `output/REPO/.github/mergatron_rules.md`. Both bots follow that
@@ -490,6 +539,11 @@ PRs, issues, CI logs, and `git log`, but can't run code, open binary or
 compressed files, or fetch web pages. Where guidance needs more, say so in the rule,
 e.g. "judge the results from the source that produced them".
 
+Where a rule says more than the person did, e.g. a checklist you expanded
+from a short remark, show them the rule before you write it, and ask if it
+is what they meant. Write what they confirm. Their own words go in as they
+said them wherever they already work as a rule.
+
 When unsure about a rule, choose the more restrictive version and list it
 under "Questions for you" in the report.
 
@@ -516,7 +570,7 @@ mode, which never merges or commits.
 | Bot changes kept to some directories | `autofix_paths` patterns |
 | Some branches never merged by the bot | `block_branch` patterns |
 | Different size limits | `max_changed_lines`, `autofix_max_files`, `autofix_max_changed_lines`, `max_comment_words` |
-| A different Claude model for a bot | Add `--model <id>` (for example `--model opus`) to `claude_args` in that bot's workflow, `workflows/mergatron.yml` or `workflows/autofix.yml`. Unset, the action's default model is used. |
+| A different Claude model for a bot | Add `--model <id>` (for example `--model opus`) to `claude_args` in that bot's workflow, `workflows/mergatron.yml`, `workflows/mergatron_autofix.yml`, or `workflows/mergatron_scan.yml`. Unset, the action's default model is used. |
 
 Before the files are copied into the repo, they are under
 `output/REPO/.github/`; edit them there.
@@ -552,15 +606,26 @@ Leave "Setup options" and "Files" as `setup.sh` wrote them.
 The record has two parts:
 
 - **Answers:** one bullet per question the person answered in step 1: the
-  fine-tune question, 0-7, auto-adjust, comment style, code style, and the
-  custom guidance, quoted in their own words. If they skipped the
-  questions, say so.
+  fine-tune question, 0-7, the settings, auto-adjust, comment style, code
+  style, and the custom guidance. Each bullet is the question's name, then
+  the person's answer in their exact words, in quotes.
+  - Copy the words from the conversation. Don't paraphrase, summarize,
+    tidy, or add to them, and keep their spelling.
+  - A short answer stays short: "yes", "keep the defaults", "nothing".
+  - Record only what the person said. Nothing you recommended, inferred
+    from the repo, or would have chosen is an answer. A question they
+    didn't answer gets no bullet. If they skipped the questions, say so.
 - **Changes:** one bullet per change to a generated file: the file, the
   section or `mergatron.conf` line, and the text, in a fenced block if it
-  is longer than a line. Include what you filled in with auto-adjust, with
-  its evidence.
+  is longer than a line. Each names the answer it carries out. Mark text
+  that isn't the person's own words as "(agent wording, confirmed)"; it
+  must be wording they saw and confirmed (see "Write the custom
+  guidance"). Include what you filled in with auto-adjust, marked
+  "(auto-adjust)", with its evidence.
 
-It is a record, not a report: only what was chosen and done.
+It is a record, not a report: only what was chosen and done. Before you
+finish, check every quote under "Answers" against the conversation: each
+must be there word for word, in a message the person wrote.
 
 ### Report
 
