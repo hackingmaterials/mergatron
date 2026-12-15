@@ -5,7 +5,7 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-cp "$root"/github-template/{mergatron_lib.sh,mergatron_guard.sh,autofix_publish.sh} "$tmp/"
+cp "$root"/github-template/{mergatron_lib.sh,mergatron_guard.sh,mergatron_autofix_publish.sh} "$tmp/"
 mkdir "$tmp/bin"
 printf '#!/usr/bin/env bash\ncat "%s/gh.json"\n' "$tmp" >"$tmp/bin/gh"
 chmod +x "$tmp/bin/gh"
@@ -38,8 +38,8 @@ check mergatron_guard.sh "mode = normal\nmerge_own_fixes = maybe\n$base" "$pr" "
 # Publishing refuses the kind of fix that is off.
 issue='{"state":"open","title":"t"}'
 pull='{"state":"open","title":"t","pull_request":{}}'
-check autofix_publish.sh "mode = normal\nautofix_issues = off" "$issue" "autofix_issues is off"
-check autofix_publish.sh "mode = normal\nautofix_prs = off" "$pull" "autofix_prs is off"
-check autofix_publish.sh "mode = normal\nautofix = off\nautofix_prs = on" "$issue" "autofix_issues is off"
+check mergatron_autofix_publish.sh "mode = normal\nautofix_issues = off" "$issue" "autofix_issues is off"
+check mergatron_autofix_publish.sh "mode = normal\nautofix_prs = off" "$pull" "autofix_prs is off"
+check mergatron_autofix_publish.sh "mode = normal\nautofix = off\nautofix_prs = on" "$issue" "autofix_issues is off"
 
 exit $failed

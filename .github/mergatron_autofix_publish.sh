@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Commit Claude's change, only if it passes these checks. Claude runs this
 # once, with no arguments, from the code checkout, as its only way to write.
-# autofix.yml copies it outside the checkout first, next to mergatron.conf,
+# mergatron_autofix.yml copies it outside the checkout first, next to mergatron.conf,
 # mergatron_lib.sh, and base.sha (the commit Claude started from).
 #
 # For an issue: commit to autofix/issue-<n> and open a PR that fixes it
@@ -14,7 +14,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/mergatron_lib.sh"
 date >"$here/ran"
 
-# Who asked, about what: set by autofix.yml, not by Claude.
+# Who asked, about what: set by mergatron_autofix.yml, not by Claude.
 number="${NUMBER:-}"
 requester="${REQUESTER:-}"
 [[ "$number" =~ ^[0-9]+$ ]] || fail "'$number' is not an issue or PR number"

@@ -183,7 +183,8 @@ it. If it refuses for another reason, go on to the next rule.
     confident is correct and complete. It may lack new tests.
 - It isn't from an `autofix/*` branch, unless `merge_own_fixes` is `yes`
   (the default only in mayhem). Otherwise, escalate those to the maintainer
-  who asked for the fix; the PR body names them.
+  who asked for the fix: `requester=` in the hidden
+  `<!-- mergatron: ... -->` line at the end of the PR body names them.
 - The description matches the diff
 - CI is green, and it actually tested this change:
   - Zero checks is not green, except when `allow_no_ci = yes` in
@@ -224,11 +225,18 @@ the PR:
   match the diff
 - **Changes behavior without tests**, or fixes a bug without a regression test
 - Misses a contribution requirement above
-- Has failing CI. Summarize the failure and point to the likely cause. First
+- Has failing CI. Read the failed log (`gh run view <run-id> --log-failed`),
+  then summarize the failure and point to the likely cause. First
   check whether the same check also fails on the default branch, or failed
   because a network service was down. If so, say the failure isn't the
   contributor's fault.
-- Has merge conflicts with the base branch; summarize a best effort of how to resolve the conflict
+  - Not the bot's own `autofix/issue-*` PRs while `autofix_retries` in
+    `.github/mergatron.conf` is above 0 and the PR has no `review requested`
+    label. The autofix bot retries those by itself and hands them to a
+    maintainer when it stops, so do nothing (rule 5).
+- Has merge conflicts with the base branch; summarize a best effort of how to resolve the conflict.
+  On the bot's own `autofix/issue-*` PRs, say instead that a maintainer can comment
+  `@claude fix` there, which rebuilds the PR on the default branch.
 - Is too large or mixes unrelated changes; ask for it to be split into
   focused PRs
 - Changes code that now lives in another repository (see "Related

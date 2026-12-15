@@ -17,7 +17,7 @@ on:
 jobs:
   triage:
     # Only comments from people (not bots) that mention @claude, except the
-    # "@claude fix" command, which autofix.yml handles with the same test.
+    # "@claude fix" command, which mergatron_autofix.yml handles with the same test.
     if: >-
       github.event_name != 'issue_comment' || (
         github.event.comment.user.type != 'Bot' &&
