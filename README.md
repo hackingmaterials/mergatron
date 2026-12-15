@@ -164,7 +164,7 @@ in every mode.
 | `revisit`: go back to PRs it touched last | ❌ |
 
 > [!WARNING]
-> Public repos block runs on push or new PR until allowed.
+> On public repos, GitHub blocks runs on push or new PR until an Actions policy allows them.
 
 ### `open` and `push` on public repos
 
