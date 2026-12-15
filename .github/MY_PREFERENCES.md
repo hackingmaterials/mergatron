@@ -1,6 +1,6 @@
 # Mergatron preferences for hackingmaterials/mergatron
 
-Made by `setup.sh` in mergatron at commit `17c2712`.
+Made by `setup.sh` in mergatron at commit `eaeb2d9`.
 
 Keep this file in the repository's `.github/`, with the other mergatron
 files. When mergatron changes, it makes new files from these
@@ -33,6 +33,7 @@ ci-workflow = ci
 scan = off
 scan-cron = weekly
 max-issues = 3
+review-on-open = on
 edit-github = no
 ```
 

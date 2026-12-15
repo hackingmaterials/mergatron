@@ -29,6 +29,7 @@ load_conf() {
   # The triage workflow.
   max_prs_per_run=5
   mentions=on
+  review_on_open=off
   max_comment_words=120
   # Merging (mergatron_guard.sh).
   merge_kinds=()
@@ -65,6 +66,7 @@ load_conf() {
       mode) mode="$value" ;;
       max_prs_per_run) max_prs_per_run="$value" ;;
       mentions) mentions="$value" ;;
+      review_on_open) review_on_open="$value" ;;
       max_comment_words) max_comment_words="$value" ;;
       merge) merge_kinds+=("$value") ;;
       allow_no_ci) allow_no_ci="$value" ;;
