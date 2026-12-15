@@ -22,7 +22,7 @@ Each mode gains capability over the one before it: ${\color{green}\text
 \rightarrow {\color{yellow}\text{normal}} \rightarrow {\color{red}\text{mayhem}}$
 
 > [!TIP] 
-> **All modes are fully adjustable and tunable thru script or agent setup.**
+> **All modes are fully adjustable and tunable through script or agent setup.**
 
 Mergatron auto-runs and auto-deploys on its own repo.
 
