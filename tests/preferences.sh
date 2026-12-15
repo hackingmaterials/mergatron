@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# [authored by claude, not human ardunn] setup.sh saves its options in
+# setup.sh saves its options in
 # MY_PREFERENCES.md, and --preferences makes the same files from it again,
 # as an update does. Also pins the guidance that tells agents to look for
 # that file first, so it keeps matching what setup.sh writes.
@@ -70,7 +70,7 @@ setup --preferences "$out/custom.md"
 grep -q "update the mergatron files in .* from its MY_PREFERENCES.md" "$out/report" ||
   fail "a record quoting \"None listed yet.\" was taken for no record"
 
-# [authored by claude, not human ardunn] The options newer than the first
+# The options newer than the first
 # MY_PREFERENCES.md are saved and reused too, and a --ci-workflow replaces
 # the saved list.
 setup --repo "$repo" --mode mayhem --maintainer @alice --ci-workflow "Run tests" --ci-workflow lint \
@@ -106,7 +106,7 @@ grep -q 'never delete `output/REPO/`' CUSTOMIZE.md || fail "CUSTOMIZE.md doesn't
 grep -q 'update the mergatron files for' README.md || fail "README.md doesn't give the update prompt"
 [[ -f github-template/MY_PREFERENCES.md ]] || fail "no github-template/MY_PREFERENCES.md"
 
-# [authored by claude, not human ardunn] The guidance also has the agent ask
+# The guidance also has the agent ask
 # about an earlier setup first, ask one question per message instead of
 # handing over the question tables, and record answers word for word.
 flat=$(tr -s ' \n' ' ' <CUSTOMIZE.md)

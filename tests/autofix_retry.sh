@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# (authored by claude, not human ardunn)
 # The retry loop's parts, offline: ci_state and marker_value in
 # mergatron_lib.sh, replaying the bot's earlier attempt (replay_attempt),
 # and how mergatron_autofix_publish.sh publishes or hands off a PR. "gh" is

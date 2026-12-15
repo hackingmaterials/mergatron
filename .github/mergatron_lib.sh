@@ -50,7 +50,6 @@ load_conf() {
   autofix_max_changed_lines=200
   autofix_paths=()
   autofix_retries=""
-  # (authored by claude, not human ardunn)
   # Opening issues (mergatron_issue.sh).
   scan=off
   scan_max_issues=3
@@ -117,14 +116,12 @@ load_conf() {
   if [[ "$mode" == conservative ]]; then
     autofix=off autofix_prs=off autofix_issues=off merge_own_fixes=no
   fi
-  # (authored by claude, not human ardunn)
   # Retries need issue fixes: the bot only retries its own autofix/issue-* PRs.
   [[ -n "$autofix_retries" ]] || autofix_retries=3
   [[ "$autofix_issues" == on ]] || autofix_retries=0
   return 0
 }
 
-# (authored by claude, not human ardunn)
 # Read a PR's JSON (with statusCheckRollup) on stdin and print the state of
 # its checks: none, pending, failed (a check failed and none are still
 # running), passed (all green), or other (e.g. cancelled, or waiting for
@@ -140,7 +137,6 @@ ci_state() {
       else "other" end'
 }
 
-# (authored by claude, not human ardunn)
 # The bot keeps its state for an autofix PR in a hidden line of the PR body:
 #   <!-- mergatron: requester=<handle> retries=<n> -->
 # Read a PR body on stdin and print the value of key $1 from its last such
@@ -151,7 +147,6 @@ marker_value() {
   sed -nE "s/.*[[:space:]]$1=([A-Za-z0-9_-]+).*/\1/p" <<<"$line"
 }
 
-# (authored by claude, not human ardunn)
 # Replay the bot's earlier attempt, the branch $1 (e.g. origin/autofix/issue-5),
 # onto the checked-out commit, as one local commit that is never pushed.
 # The publish script later commits the whole change, earlier attempt

@@ -30,7 +30,6 @@ check "mode = mayhem\nmerge_own_fixes = no" "on on no"
 # Conservative overrides the file.
 check "mode = conservative\nautofix_prs = on\nautofix_issues = on\nmerge_own_fixes = yes" "off off no"
 
-# (authored by claude, not human ardunn)
 # autofix_retries: 3 unless set, and 0 whenever issue fixes are off.
 check_retries() {
   printf '%b\n' "$1" >"$tmp/mergatron.conf"

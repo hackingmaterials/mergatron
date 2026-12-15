@@ -9,7 +9,6 @@
 # Posts the result, or why it refused, on the issue or PR. Uses the token
 # in GH_TOKEN or GITHUB_TOKEN (the Claude app's, so CI runs on the result).
 #
-# (authored by claude, not human ardunn)
 # The workflow may also leave these files next to it:
 #   issue       the issue to fix, when the request came from the bot's own
 #               PR for it, or from CI failing there. Results go to NUMBER.
@@ -36,7 +35,6 @@ retry=0
 if [[ -f "$here/retry" ]]; then retry=$(cat "$here/retry"); fi
 [[ "$retry" =~ ^[0-9]+$ ]] || fail "bad retry '$retry'"
 
-# (authored by claude, not human ardunn)
 # After an automatic retry, hand the PR to the person who asked for the fix.
 # The label stops further retries and bot merges until a person removes it.
 hand_off() {
@@ -102,7 +100,6 @@ skip=(':!.claude' ':!.claude-pr' ':!.claude.json' ':!.mcp.json' ':!.gitmodules' 
   ':!CLAUDE.md' ':!CLAUDE.local.md' ':!.husky')
 patch="$here/autofix.patch"
 git add -A
-# (authored by claude, not human ardunn)
 # Whether Claude changed anything itself, after the replayed attempt.
 own_change=yes
 if git diff --cached --quiet HEAD -- . "${skip[@]}"; then own_change=no; fi
@@ -120,7 +117,6 @@ No code changed."
   exit 0
 fi
 
-# (authored by claude, not human ardunn)
 # An automatic retry where Claude changed nothing: it judged the failure
 # isn't one it can fix (the summary says why), so a person takes over.
 if [[ "$retry" -gt 0 && "$own_change" == no ]]; then
@@ -149,7 +145,6 @@ fi
 git switch -q --detach "$base"
 git apply --check "$patch" || fail "the change does not apply to $base"
 
-# (authored by claude, not human ardunn)
 # A replayed attempt that conflicted must have had its conflicts resolved.
 ! grep -qE '^\+(<<<<<<<|>>>>>>>)( |$)' "$patch" || fail "the change has conflict markers left in"
 
@@ -248,7 +243,6 @@ fi
 git switch -q -C "$branch" "$base"
 commit "Fix #$target_number: $title"
 
-# (authored by claude, not human ardunn)
 # The same files as the branch already has: there is nothing to push.
 if [[ -n "$old" && "$(git rev-parse 'HEAD^{tree}')" == "$(git rev-parse "$old^{tree}")" ]]; then
   gh issue comment "$number" --body "$summary
@@ -266,7 +260,6 @@ sha=$(git rev-parse --short HEAD)
 
 # Open a PR, or update the one already open for this branch. Only with
 # merge_own_fixes = yes is it ready to merge; otherwise it's a draft.
-# (authored by claude, not human ardunn)
 # The hidden last line keeps who asked and how many automatic retries ran;
 # a person's request starts the count again.
 draft=(--draft)

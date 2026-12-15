@@ -4,7 +4,6 @@
 # Claude reads, edits, and deletes files; nothing is run. Its only way to write is
 # mergatron_autofix_publish.sh, which checks the change and commits it as claude[bot].
 # The repo's own CI then tests it. Repeat the request to redo.
-# (authored by claude, not human ardunn)
 # The bot's own PR for an issue (autofix/issue-<n>) counts as that issue:
 # each run starts again from the default branch, with the PR's changes
 # replayed on top, so it also rebases. When CI fails on such a PR, this runs
@@ -24,7 +23,7 @@ on:
       instructions:
         description: Instructions (optional)
         required: false
-  # (authored by claude, not human ardunn) CI finished on one of the bot's
+  # CI finished on one of the bot's
   # own fix PRs: retry if it failed. setup.sh lists the repo's CI workflows
   # here, by name, or deletes this block when autofix_retries is 0.
   workflow_run:
@@ -95,7 +94,6 @@ jobs:
 
       # An issue is fixed from the default branch; a PR is changed at its head,
       # which must be a branch in this repository.
-      # (authored by claude, not human ardunn)
       # The bot's own PR counts as its issue, and an issue's open bot PR is
       # replayed (see "Set up the gate"). A CI run is for the bot's PR only if
       # the PR is still at the commit CI tested.
@@ -159,7 +157,6 @@ jobs:
           path: .mergatron-trusted
           sparse-checkout: .github
           persist-credentials: false
-      # (authored by claude, not human ardunn)
       # A CI run is retried only once every check on the PR has finished and
       # one failed, while it has no block label and retries are left. Out of
       # retries, the PR goes to the person who asked. The PR body keeps the

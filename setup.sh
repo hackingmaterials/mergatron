@@ -69,7 +69,7 @@ usage() {
 }
 need() { [[ $# -ge 2 ]] || die "$1 needs a value"; }
 
-# [authored by claude, not human ardunn] Read a MY_PREFERENCES.md: the
+# Read a MY_PREFERENCES.md: the
 # "option = value" lines in the block under "## Setup options", where an
 # unknown option is an error. Also keep its "## Files" list and its
 # "## Customizations" section, for the new MY_PREFERENCES.md.
@@ -137,7 +137,6 @@ drop_line() {
   mv "$1.tmp" "$1"
 }
 
-# (authored by claude, not human ardunn)
 # Delete the lines of file $1 from the one line that starts with $2 through
 # the next line that starts with $3.
 drop_block() {
@@ -198,7 +197,7 @@ while [[ $# -gt 0 ]]; do
     --mode) need "$@"; mode="$2"; shift 2 ;;
     --maintainer)
       need "$@"
-      # [authored by claude, not human ardunn] Handles given here replace
+      # Handles given here replace
       # the saved list instead of adding to it.
       if ! $cli_maintainers; then
         maintainers=()
@@ -264,7 +263,6 @@ when_for() {
   esac
 }
 cron_expr=$(cron_for --cron "$cron")
-# (authored by claude, not human ardunn)
 scan_asked="$scan"
 if [[ -z "$scan" ]]; then
   scan=off
@@ -273,7 +271,7 @@ fi
 [[ "$scan" =~ ^(on|off)$ ]] || die "--scan must be on or off"
 [[ "$max_issues" =~ ^[1-9][0-9]*$ ]] || die "--max-issues must be a whole number above 0"
 scan_cron_expr=$(cron_for --scan-cron "$scan_cron")
-# [authored by claude, not human ardunn] The values as asked, before the
+# The values as asked, before the
 # mode and the repo change them, for MY_PREFERENCES.md.
 autofix_asked="$autofix"
 retries_asked="$retries"
@@ -315,7 +313,6 @@ if [[ ${#maintainers[@]} -eq 0 ]]; then
   me_note=" (you; change with --maintainer)"
 fi
 
-# (authored by claude, not human ardunn)
 # The CI workflows whose failures the bot retries. By default, every
 # workflow in the repo besides mergatron's own (old names included); only
 # their runs on the bot's autofix/issue-* branches start anything.
@@ -348,7 +345,7 @@ if [[ "$scan" == on ]]; then files+=(mergatron_scan_rules.md mergatron_issue.sh 
 if [[ "$pip_tools" == true ]]; then files+=(workflows/upgrade-dependencies.yml); fi
 files+=(MY_PREFERENCES.md)
 
-# [authored by claude, not human ardunn] Files the last setup made (from
+# Files the last setup made (from
 # --preferences) that this one doesn't. Copying the new files into the repo
 # leaves them there, so the report says to delete them. Only plain paths
 # under .github/ are listed, since the person runs the delete.
@@ -398,7 +395,6 @@ if [[ "$mode" != conservative && "$autofix" == off ]]; then set_line "$conf" "# 
 set_line "$conf" "autofix_retries = " "autofix_retries = $retries"
 set_line "$conf" "scan = " "scan = $scan"
 set_line "$conf" "scan_max_issues = " "scan_max_issues = $max_issues"
-# (authored by claude, not human ardunn)
 if [[ "$scan" == on ]]; then
   if [[ -z "$scan_cron_expr" ]]; then
     drop_line workflows/mergatron_scan.yml "  schedule:"
@@ -425,7 +421,6 @@ if [[ "$mode" == conservative ]]; then
   set_text "$wf" ",Bash(.github/mergatron_guard.sh:*)" ""
 fi
 
-# (authored by claude, not human ardunn)
 # Both workflows start when CI finishes on the bot's own PRs. List the CI
 # workflows there, as quoted YAML strings, or drop the trigger when retries
 # are off.
@@ -440,7 +435,7 @@ for f in workflows/mergatron.yml workflows/mergatron_autofix.yml; do
   if [[ "$retries" -gt 0 ]]; then
     set_line "$f" "    workflows: " "    workflows: [$ci_list]"
   else
-    drop_block "$f" "  # (authored by claude, not human ardunn) CI finished" '    branches: ["autofix/issue-*"]'
+    drop_block "$f" "  # CI finished" '    branches: ["autofix/issue-*"]'
   fi
 done
 
@@ -460,7 +455,7 @@ set_text "$rules" "{{REPO}}" "$repo_line"
 set_text "$rules" "{{MAINTAINER}}" "${maintainers[0]}"
 set_text "$rules" "{{OTHER_MAINTAINERS}}" "$others"
 
-# [authored by claude, not human ardunn] Save what this run used, in the
+# Save what this run used, in the
 # format read_prefs reads, so --preferences can make the same files again.
 saved=MY_PREFERENCES.md
 options="repo = $repo"$'\n'"mode = $mode"

@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# (authored by claude, not human ardunn)
 # setup.sh lists the CI workflows, quoted, in the workflow_run trigger of
 # both mergatron workflows, and writes autofix_retries. With retries off
 # (0, no autofix, or conservative), the trigger is gone.

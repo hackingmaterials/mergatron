@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# (authored by claude, not human ardunn) deploy_self.sh puts this checkout's
+# deploy_self.sh puts this checkout's
 # mergatron files in .github/ from the saved options, changes nothing when
 # they are already there, and deletes only what an earlier deploy made.
 # Runs on a copy of the repository, so the real .github/ is not touched.

@@ -15,7 +15,7 @@ on:
   # "@claude sweep" (or "@claude cron") runs the scheduled sweep now.
   issue_comment:
     types: [created]
-  # (authored by claude, not human ardunn) CI finished on one of the bot's
+  # CI finished on one of the bot's
   # own fix PRs: once all of it passes, review that PR now. setup.sh lists
   # the repo's CI workflows here, by name, or deletes this block when
   # autofix_retries is 0.
@@ -74,7 +74,6 @@ jobs:
       # Reads the settings. A mention runs only if it comes from a maintainer
       # (write access) and mentions are on; otherwise this run does nothing.
       # "@claude sweep" or "@claude cron" alone turns the mention into a sweep.
-      # (authored by claude, not human ardunn)
       # A CI run on the bot's own PR runs only once every check on the PR has
       # passed, the PR is still at the commit CI tested, and retries are on.
       - name: Decide whether to run
@@ -193,7 +192,7 @@ jobs:
             5. Finish with a short summary table: PR number, title, action taken, reason.
                List any PRs left unprocessed because of the limit.
           # Keep the allow list strict: the action's default auto mode can approve other tools.
-          # (authored by claude, not human ardunn) The bot's only ways to write are the
+          # The bot's only ways to write are the
           # three scripts on the list: mergatron_comment.sh (comments), mergatron_label.sh
           # (labels and reviewers), and mergatron_guard.sh (merges; not in conservative mode).
           claude_args: >-

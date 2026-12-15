@@ -1,4 +1,3 @@
-# (authored by claude, not human ardunn)
 # Keeps this repository's own bots on main. When a push to main changes the
 # templates, setup.sh, or the saved options, this makes the mergatron files
 # again from .github/MY_PREFERENCES.md (deploy_self.sh) and commits them to

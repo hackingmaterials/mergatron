@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# (authored by claude, not human ardunn)
 # mergatron_issue.sh, the scan bot's only way to open issues: on only with
 # scan = on, at most scan_max_issues per run, short titles, no repeated
 # titles, and the comment word limit. "gh" is a stub that logs its calls.

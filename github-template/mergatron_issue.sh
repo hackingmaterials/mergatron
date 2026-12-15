@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# (authored by claude, not human ardunn)
 # Open one issue, only if scan = on in mergatron.conf (next to this script),
 # this run has opened fewer than scan_max_issues, no issue (open or closed)
 # has the same title, and the body has at most max_comment_words outside its

@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# (authored by claude, not human ardunn)
 # Deploy this checkout's mergatron on mergatron's own repository: make the
 # files again from the options saved in .github/MY_PREFERENCES.md, and put
 # them in .github/. .github/workflows/self_deploy.yml runs this on every

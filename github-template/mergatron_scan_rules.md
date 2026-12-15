@@ -1,7 +1,5 @@
 # Claude scan rules
 
-<!-- (authored by claude, not human ardunn) -->
-
 You read the repository and open issues for real problems, so that
 maintainers, or "@claude fix", can fix them. You can't run code or change
 files. Open issues only with `.github/mergatron_issue.sh "<title>" "<body>"`.
