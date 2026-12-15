@@ -163,8 +163,16 @@ in every mode.
 | `push`: review a PR again on each push to it | ❌ |
 | `revisit`: go back to PRs it touched last | ❌ |
 
-`open` and `push` need GitHub's `pull_request_target` trigger, which public
-repositories block until an Actions policy allows it.
+### `open` and `push` on public repos
+
+GitHub blocks the trigger they use (`pull_request_target`) on public
+repositories. Until you allow it, opening or pushing to a PR starts a run
+that fails at startup. `cron`, `revisit`, and `@claude` still work.
+
+To allow it: Settings → Actions → Policies, add an event policy that allows
+`pull_request_target`. [GitHub's docs](https://gh.io/securely-using-pull_request_target).
+
+Private repositories don't need this.
 
 ## Commands
 
