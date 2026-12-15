@@ -29,7 +29,7 @@ load_conf() {
   # The triage workflow.
   max_prs_per_run=5
   mentions=on
-  review_on_open=off
+  annoyance=""
   max_comment_words=120
   # Merging (mergatron_guard.sh).
   merge_kinds=()
@@ -66,7 +66,7 @@ load_conf() {
       mode) mode="$value" ;;
       max_prs_per_run) max_prs_per_run="$value" ;;
       mentions) mentions="$value" ;;
-      review_on_open) review_on_open="$value" ;;
+      annoyance) annoyance="$value" ;;
       max_comment_words) max_comment_words="$value" ;;
       merge) merge_kinds+=("$value") ;;
       allow_no_ci) allow_no_ci="$value" ;;
@@ -118,10 +118,26 @@ load_conf() {
   if [[ "$mode" == conservative ]]; then
     autofix=off autofix_prs=off autofix_issues=off merge_own_fixes=no
   fi
+  # A missing annoyance line means the scheduled sweep alone.
+  [[ -n "$annoyance" ]] || annoyance=cron
+  local a
+  for a in ${annoyance//,/ }; do
+    [[ "$a" =~ ^(cron|open|push|revisit|none)$ ]] || fail "bad annoyance '$a' in $conf"
+  done
   # Retries need issue fixes: the bot only retries its own autofix/issue-* PRs.
   [[ -n "$autofix_retries" ]] || autofix_retries=3
   [[ "$autofix_issues" == on ]] || autofix_retries=0
   return 0
+}
+
+# True if $1 (cron, open, push, or revisit) is in the annoyance setting:
+# the bot acts on PRs that way without being asked.
+annoys() {
+  local a
+  for a in ${annoyance//,/ }; do
+    [[ "$a" != "$1" ]] || return 0
+  done
+  return 1
 }
 
 # Read a PR's JSON (with statusCheckRollup) on stdin and print the state of
