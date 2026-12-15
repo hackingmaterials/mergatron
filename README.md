@@ -24,6 +24,7 @@ Each mode gains capability over the one before it: ${\color{green}\text
 > [!TIP] 
 > **All modes are fully adjustable and tunable thru script or agent setup.**
 
+Mergatron auto-runs and auto-deploys on its own repo.
 
 
 ## Step 1: Generate files
@@ -94,12 +95,12 @@ workflow (see "Refine" in `CUSTOMIZE.md`).
 Run `/install-github-app` in Claude Code, from your repo, so the bot posts as
 `claude[bot]`. Skip its own workflows.
 
-## Updating later
+## Step 3: Update later with repo-specific preferences
 
-`MY_PREFERENCES.md` saves every choice from setup: the `setup.sh` options, and
-under "Customizations", your answers in your own words and each change made to
-the files. After
-pulling a newer mergatron, reuse it instead of answering again:
+`MY_PREFERENCES.md` saves your preferences during setup, including custom 
+instructions.
+
+Agents read:
 
 ```markdown
 Read CUSTOMIZE.md and update the mergatron files for
@@ -112,12 +113,6 @@ Or by hand, which reuses the options but not the customizations:
 ./setup.sh --preferences path/to/my_repo/.github/MY_PREFERENCES.md
 ```
 
-> [!WARNING]
-> Copying new files into your repo's `.github/` replaces files with the same
-> names, but never removes old ones. If `setup.sh` lists files to delete, delete
-> them first, or old and new mergatron files mix. Don't delete the whole
-> `.github/`: it has your other files. In `output/`, `setup.sh` handles this
-> itself: a rerun moves the old files to `output/REPO/.github.previous/`.
 
 ## How does it work?
 
@@ -143,6 +138,7 @@ Defaults per mode. Adjust in `mergatron.conf`.
 | | $\color{green}\text{conservative}$ | $\color{yellow}\text{normal}$ | $\color{red}\text{mayhem}$ |
 |---|:---:|:---:|:---:|
 | PR: review, label, escalate | ✅ | ✅ | ✅ |
+| PR: review as soon as it opens | ✅ | ✅ | ✅ |
 | PR: merge (docs) | ❌ | ✅ | ✅ |
 | PR: merge (dependency upgrades) | ❌ | ✅ | ✅ |
 | PR: merge (small, tested) | ❌ | ✅ | ✅ |
@@ -194,14 +190,3 @@ Write access only.
 | Obey non-maintainers | workflow |
 
 
-# Mergatron on its own repo
-
-This repository's bots run its own `main`. `deploy_self.sh` makes the files in
-`.github/` again from `.github/MY_PREFERENCES.md`, and the `self-deploy`
-workflow runs it on every push to `main` that changes the templates or
-`setup.sh`. To change what the bots here may do, edit the options block in
-`.github/MY_PREFERENCES.md`.
-
-The workflow needs a `SELF_DEPLOY_TOKEN` secret: a fine-grained personal access
-token for this repository with read and write access to Contents and Workflows.
-Without it, run `./deploy_self.sh` yourself and commit `.github/`.

@@ -27,6 +27,8 @@
 #                           in UTC [weekdays, 9am Pacific]
 #   --max-prs N             PRs each sweep may act on [5]
 #   --mentions on|off       maintainers can tag "@claude" on issues and PRs [on]
+#   --review-on-open on|off the bot reviews each PR as soon as it opens or
+#                           leaves draft, instead of at the next sweep [on]
 #   --no-autofix            no "@claude fix" in normal or mayhem mode
 #   --autofix-retries N     when CI fails on the bot's own issue-fix PR, fix
 #                           it again up to N times, then hand it to a person;
@@ -96,6 +98,7 @@ read_prefs() {
       cron) cron="$value" ;;
       max-prs) max_prs="$value" ;;
       mentions) mentions="$value" ;;
+      review-on-open) review_on_open="$value" ;;
       autofix)
         [[ "$value" =~ ^(on|off)$ ]] || die "$file: autofix must be on or off"
         autofix="$value" ;;
@@ -169,6 +172,7 @@ mode=conservative
 cron=weekdays
 max_prs=5
 mentions=on
+review_on_open=on
 autofix=on
 retries=3
 ci_workflows=()
@@ -208,6 +212,7 @@ while [[ $# -gt 0 ]]; do
     --cron) need "$@"; cron="$2"; shift 2 ;;
     --max-prs) need "$@"; max_prs="$2"; shift 2 ;;
     --mentions) need "$@"; mentions="$2"; shift 2 ;;
+    --review-on-open) need "$@"; review_on_open="$2"; shift 2 ;;
     --no-autofix) autofix=off; shift ;;
     --autofix-retries) need "$@"; retries="$2"; shift 2 ;;
     --ci-workflow)
@@ -234,6 +239,7 @@ done
 [[ "$mode" =~ ^(conservative|normal|mayhem)$ ]] || die "--mode must be conservative, normal, or mayhem"
 [[ "$max_prs" =~ ^[1-9][0-9]*$ ]] || die "--max-prs must be a whole number above 0"
 [[ "$mentions" =~ ^(on|off)$ ]] || die "--mentions must be on or off"
+[[ "$review_on_open" =~ ^(on|off)$ ]] || die "--review-on-open must be on or off"
 # Print the cron expression for $2 (weekdays, daily, ...), or nothing for
 # never. $1 names the option, for errors.
 cron_for() {
@@ -390,6 +396,7 @@ conf=mergatron.conf
 set_line "$conf" "mode = " "mode = $mode"
 set_line "$conf" "max_prs_per_run = " "max_prs_per_run = $max_prs"
 set_line "$conf" "mentions = " "mentions = $mentions"
+set_line "$conf" "review_on_open = " "review_on_open = $review_on_open"
 set_line "$conf" "allow_no_ci = " "allow_no_ci = $allow_no_ci"
 if [[ "$mode" != conservative && "$autofix" == off ]]; then set_line "$conf" "# autofix = off" "autofix = off"; fi
 set_line "$conf" "autofix_retries = " "autofix_retries = $retries"
@@ -415,6 +422,11 @@ if [[ -z "$cron_expr" ]]; then
   drop_line "$wf" "    - cron: "
 else
   set_line "$wf" "    - cron: " "    - cron: \"$cron_expr\""
+fi
+# Without review_on_open, PRs don't start the workflow at all.
+if [[ "$review_on_open" == off ]]; then
+  drop_block "$wf" "  # A PR opens, or leaves draft" "    types: [opened, ready_for_review]"
+  drop_block "$wf" "  # A PR opened or left draft" "          gh workflow run mergatron.yml"
 fi
 if [[ "$mode" == conservative ]]; then
   # Conservative never merges, so the bot doesn't get the merge guard.
@@ -471,6 +483,7 @@ options="$options"$'\n'"autofix-retries = $retries_asked"
 for w in ${ci_asked[@]+"${ci_asked[@]}"}; do options="$options"$'\n'"ci-workflow = $w"; done
 if [[ -n "$scan_asked" ]]; then options="$options"$'\n'"scan = $scan_asked"; fi
 options="$options"$'\n'"scan-cron = $scan_cron"$'\n'"max-issues = $max_issues"
+options="$options"$'\n'"review-on-open = $review_on_open"
 if [[ -n "$edit_github_asked" ]]; then options="$options"$'\n'"edit-github = $edit_github_asked"; fi
 file_list=""
 for f in "${files[@]}"; do file_list="$file_list${file_list:+$'\n'}- \`$f\`"; done
@@ -555,6 +568,7 @@ field "Mode" "$mode"
 field "Sweeps open PRs" "$when"
 field "PRs per sweep" "up to $max_prs"
 field '"@claude" mentions' "$mentions"
+field "Review PRs on open" "$review_on_open"
 if [[ "$mode" != conservative ]]; then
   field '"@claude fix"' "$autofix"
   if [[ "$autofix" == on ]]; then

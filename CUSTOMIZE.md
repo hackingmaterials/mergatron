@@ -204,7 +204,7 @@ as the default:
   - Ask only the maintainers question at the end of this step, unless the
     person already named maintainers.
   - In step 2, leave out `--cron`, `--max-prs`, `--mentions`,
-    `--autofix-retries`, `--scan`, and `--edit-github`, so
+    `--review-on-open`, `--autofix-retries`, `--scan`, and `--edit-github`, so
     `setup.sh` uses its defaults. Don't write answers into
     `mergatron.conf`.
   - Skip the style questions. Still ask the custom guidance question at
@@ -212,14 +212,15 @@ as the default:
   - In step 3, do only "Write the custom guidance", then go on to step 5.
 
 Then ask these questions **one at a time**, in order. Each is yes or no;
-offer the chosen mode's answer as the default. Skip 0a if 0 is no, and 5a
-and 5b if 5 is no. The comment-only questions (0, 0a) come before the ones
+offer the chosen mode's answer as the default. Skip 0a and 0b if 0 is no,
+and 5a and 5b if 5 is no. The comment-only questions (0, 0a, 0b) come before the ones
 that merge or change code (1-6), and the scan (7) comes last.
 
 | # | Question | conservative / normal / mayhem |
 |---|---|---|
 | 0 | Should Claude review PRs: comment, label, and escalate to maintainers? | yes / yes / yes |
 | 0a | Should maintainers be able to tag "@claude" on issues and PRs for answers, investigations, and reviews? Claude only replies with a comment. This is separate from "@claude fix" (questions 4 and 5), which changes code. | yes / yes / yes |
+| 0b | Should Claude review each PR as soon as it opens or leaves draft, instead of at the next sweep? It reviews once per PR, not on every push. Each one is a Claude run, and anyone who opens a PR starts it; someone without write access who has more than 3 open PRs waits for the sweep. | yes / yes / yes |
 | 1 | Should Claude auto-merge dependency upgrades? | no / yes / yes |
 | 2 | Should Claude auto-merge trivial doc updates and typo fixes? | no / yes / yes |
 | 3 | Should Claude auto-merge PRs that pass CI and follow the code guidance (tests included, nothing risky, no protected files like CI workflows)? | no / yes / yes |
@@ -236,6 +237,7 @@ say why: conservative never merges or commits. The scan (7) only opens
 issues, so it works in every mode.
 
 Pass the answer to 0a to `setup.sh` as `--mentions on` or `--mentions off`,
+the answer to 0b as `--review-on-open on` or `--review-on-open off`,
 the answer to 5b as `--autofix-retries 3` or `--autofix-retries 0`, the
 answer to 6 as `--edit-github yes` or `--edit-github no`, and the answer to
 7 as `--scan on` or `--scan off`. If the person wants a different number of
@@ -243,8 +245,9 @@ retries, pass that number.
 
 Then ask about two settings, one per message, offering the defaults. If 0
 is no, skip
-them: the bot then never sweeps and ignores mentions (`--cron never
---mentions off`); only "@claude fix" works.
+them: the bot then never sweeps, ignores mentions, and doesn't review PRs
+as they open (`--cron never --mentions off --review-on-open off`); only
+"@claude fix" works.
 
 | Setting | Choices | Default | `setup.sh` option |
 |---|---|---|---|
@@ -381,7 +384,8 @@ In this directory:
 
 ```sh
 ./setup.sh --repo OWNER/REPO --mode MODE --maintainer @DEFAULT \
-  --cron WHEN --max-prs N --mentions on|off --autofix-retries N \
+  --cron WHEN --max-prs N --mentions on|off --review-on-open on|off \
+  --autofix-retries N \
   --edit-github yes|no --scan on|off --scan-cron WHEN --max-issues N
 ```
 
@@ -558,6 +562,7 @@ mode, which never merges or commits.
 | The bot to sweep more or less often | The `cron` line in `.github/workflows/mergatron.yml`. A maintainer can also comment `@claude sweep` on any issue or PR to sweep now. |
 | More or fewer PRs handled per sweep | `max_prs_per_run` |
 | Maintainers unable to tag "@claude" | `mentions = off` |
+| PRs reviewed as soon as they open, or only at the sweep | `review_on_open = on` or `off`. To turn it on when `workflows/mergatron.yml` has no `pull_request_target` trigger, rerun `setup.sh` with `--review-on-open on`. |
 | Different kinds of PR merged | `merge = docs`, `deps`, `tested`, `reviewed`, or `none`. Repeat for several; the list replaces the mode's. |
 | No "@claude fix" on PRs, or on issues | `autofix_prs = off`, `autofix_issues = off`. With both off, delete the autofix files. |
 | The bot to merge its own issue-fix PRs, or not | `merge_own_fixes = yes` or `no` |

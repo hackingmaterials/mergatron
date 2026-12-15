@@ -239,6 +239,10 @@ jobs:
           REQUESTER: ${{ steps.gate.outputs.requester }}
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          # The action refuses runs started by a bot unless it is listed here.
+          # CI on the bot's own fix PRs, which starts a retry, is started by
+          # claude[bot].
+          allowed_bots: "claude[bot]"
           prompt: |
             You are the autofix bot for ${{ github.repository }}.
 
