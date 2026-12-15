@@ -69,7 +69,9 @@ jobs:
                `.github/mergatron_issue.sh "<title>" "<body>"`. If it refuses one, fix what it
                says, or drop the issue.
             4. Finish with the summary table the rules describe.
+          # (authored by claude, not human ardunn) Keep the allow list strict: the action's default auto mode can approve other tools.
           claude_args: >-
+            --permission-mode default
             --max-turns 150
             --allowedTools "Read,Grep,Glob,Bash(gh issue list:*),Bash(gh issue view:*),Bash(gh pr list:*),Bash(gh pr view:*),Bash(git log:*),Bash(git blame:*),Bash(git show:*),Bash(.github/mergatron_issue.sh:*)"
             --disallowedTools "Edit,Write,MultiEdit,NotebookEdit"
