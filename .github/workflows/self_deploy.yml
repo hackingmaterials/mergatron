@@ -1,0 +1,69 @@
+# (authored by claude, not human ardunn)
+# Keeps this repository's own bots on main. When a push to main changes the
+# templates, setup.sh, or the saved options, this makes the mergatron files
+# again from .github/MY_PREFERENCES.md (deploy_self.sh) and commits them to
+# main. It is not a template: only mergatron's own repository has it.
+#
+# Needs a SELF_DEPLOY_TOKEN secret: a fine-grained personal access token for
+# this repository with read and write access to Contents and Workflows.
+# GitHub's own token can't change workflow files. Without the secret, the
+# run fails and nothing is deployed.
+name: self-deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - github-template/**
+      - setup.sh
+      - deploy_self.sh
+      - .github/MY_PREFERENCES.md
+  workflow_dispatch: # run manually from the Actions tab
+
+permissions:
+  contents: read
+
+# One deploy at a time.
+concurrency:
+  group: self-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check the token
+        env:
+          TOKEN: ${{ secrets.SELF_DEPLOY_TOKEN }}
+        run: |
+          if [[ -z "$TOKEN" ]]; then
+            echo "::error::No SELF_DEPLOY_TOKEN secret, so nothing was deployed. Add a fine-grained token for this repository with read and write access to Contents and Workflows, or run ./deploy_self.sh yourself and commit .github/."
+            exit 1
+          fi
+
+      # The newest main, not the commit that started this run, so the push
+      # below applies cleanly after several merges in a row.
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.SELF_DEPLOY_TOKEN }}
+
+      - name: Make the files again
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash deploy_self.sh
+
+      # The deploy commit changes MY_PREFERENCES.md, which starts this
+      # workflow once more. That run finds nothing to do and stops here.
+      - name: Commit and push
+        run: |
+          git add -A .github
+          if git diff --cached --quiet; then
+            echo "Nothing to commit."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "Deploy main's mergatron files on this repository"
+          git push origin HEAD:main

@@ -193,3 +193,15 @@ Write access only.
 | Run code or tests | workflow |
 | Obey non-maintainers | workflow |
 
+
+# Mergatron on its own repo
+
+This repository's bots run its own `main`. `deploy_self.sh` makes the files in
+`.github/` again from `.github/MY_PREFERENCES.md`, and the `self-deploy`
+workflow runs it on every push to `main` that changes the templates or
+`setup.sh`. To change what the bots here may do, edit the options block in
+`.github/MY_PREFERENCES.md`.
+
+The workflow needs a `SELF_DEPLOY_TOKEN` secret: a fine-grained personal access
+token for this repository with read and write access to Contents and Workflows.
+Without it, run `./deploy_self.sh` yourself and commit `.github/`.
