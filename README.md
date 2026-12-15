@@ -163,6 +163,9 @@ in every mode.
 | `push`: review a PR again on each push to it | ❌ |
 | `revisit`: go back to PRs it touched last | ❌ |
 
+> [!WARNING]
+> Public repos block runs on push or new PR until allowed.
+
 ### `open` and `push` on public repos
 
 GitHub blocks the trigger they use (`pull_request_target`) on public
