@@ -138,7 +138,7 @@ Defaults per mode. Adjust in `mergatron.conf`.
 | | $\color{green}\text{conservative}$ | $\color{yellow}\text{normal}$ | $\color{red}\text{mayhem}$ |
 |---|:---:|:---:|:---:|
 | PR: review, label, escalate | ✅ | ✅ | ✅ |
-| PR: review as soon as it opens | ✅ | ✅ | ✅ |
+| PR: review as soon as it opens (`--review-on-open on`) | ❌ | ❌ | ❌ |
 | PR: merge (docs) | ❌ | ✅ | ✅ |
 | PR: merge (dependency upgrades) | ❌ | ✅ | ✅ |
 | PR: merge (small, tested) | ❌ | ✅ | ✅ |

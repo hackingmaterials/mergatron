@@ -18,25 +18,29 @@ wf="$out/.github/workflows/mergatron.yml"
 conf="$out/.github/mergatron.conf"
 prefs="$out/.github/MY_PREFERENCES.md"
 
-# On by default: the setting, the trigger, and the job.
+# Off by default, because GitHub blocks pull_request_target on public
+# repositories: no trigger and no job, and the rest of the workflow is there.
 setup --repo "$repo" --mode conservative --maintainer @alice
-grep -qx 'review_on_open = on' "$conf" || fail "review_on_open isn't on by default"
-grep -q '^  pull_request_target:' "$wf" || fail "no pull_request_target trigger by default"
-grep -q '^  on_open:' "$wf" || fail "no on_open job by default"
-grep -qx 'review-on-open = on' "$prefs" || fail "MY_PREFERENCES.md doesn't save review-on-open"
-
-# Off: no trigger and no job, and the rest of the workflow is still there.
-setup --repo "$repo" --mode conservative --maintainer @alice --review-on-open off
-grep -qx 'review_on_open = off' "$conf" || fail "--review-on-open off didn't reach mergatron.conf"
-if grep -q 'pull_request_target' "$wf"; then fail "--review-on-open off left the trigger"; fi
-if grep -q 'on_open:' "$wf"; then fail "--review-on-open off left the on_open job"; fi
+grep -qx 'review_on_open = off' "$conf" || fail "review_on_open isn't off by default"
+if grep -q 'pull_request_target' "$wf"; then fail "the trigger is there with review_on_open off"; fi
+if grep -q 'on_open:' "$wf"; then fail "the on_open job is there with review_on_open off"; fi
 for line in '  triage:' '  issue_comment:' '  schedule:'; do
-  grep -qxF -- "$line" "$wf" || fail "--review-on-open off removed '$line'"
+  grep -qxF -- "$line" "$wf" || fail "review_on_open off removed '$line'"
 done
-# ...and a saved "off" stays off.
+
+# On: the setting, the trigger, the job, and a step to allow the trigger.
+bash setup.sh --repo "$repo" --mode conservative --maintainer @alice --review-on-open on </dev/null >"$tmp/report" 2>&1 ||
+  fail "setup.sh --review-on-open on failed"
+grep -qx 'review_on_open = on' "$conf" || fail "--review-on-open on didn't reach mergatron.conf"
+grep -q '^  pull_request_target:' "$wf" || fail "--review-on-open on made no pull_request_target trigger"
+grep -q '^  on_open:' "$wf" || fail "--review-on-open on made no on_open job"
+grep -qx 'review-on-open = on' "$prefs" || fail "MY_PREFERENCES.md doesn't save review-on-open"
+grep -q 'allow the pull_request_target trigger' "$tmp/report" ||
+  fail "setup.sh doesn't say to allow pull_request_target on a public repository"
+# ...and a saved "on" stays on.
 cp "$prefs" "$tmp/saved.md"
 setup --preferences "$tmp/saved.md"
-if grep -q 'pull_request_target' "$wf"; then fail "--preferences turned review_on_open back on"; fi
+grep -q '^  pull_request_target:' "$wf" || fail "--preferences turned review_on_open off"
 
 # A settings file without the line means off.
 printf 'mode = normal\n' >"$tmp/old.conf"

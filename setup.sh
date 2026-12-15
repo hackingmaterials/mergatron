@@ -28,7 +28,9 @@
 #   --max-prs N             PRs each sweep may act on [5]
 #   --mentions on|off       maintainers can tag "@claude" on issues and PRs [on]
 #   --review-on-open on|off the bot reviews each PR as soon as it opens or
-#                           leaves draft, instead of at the next sweep [on]
+#                           leaves draft, instead of at the next sweep. On a
+#                           public repository, GitHub blocks the trigger this
+#                           needs until an Actions policy allows it [off]
 #   --no-autofix            no "@claude fix" in normal or mayhem mode
 #   --autofix-retries N     when CI fails on the bot's own issue-fix PR, fix
 #                           it again up to N times, then hand it to a person;
@@ -172,7 +174,7 @@ mode=conservative
 cron=weekdays
 max_prs=5
 mentions=on
-review_on_open=on
+review_on_open=off
 autofix=on
 retries=3
 ci_workflows=()
@@ -623,6 +625,10 @@ step "Install the Claude GitHub App, so the bot posts as claude[bot]: run /insta
 if [[ "$pip_tools" == true ]]; then
   step "For CI on the dependency PRs: add a personal access token as a PAT secret:" \
     "https://github.com/settings/personal-access-tokens/new" "then $url/settings/secrets/actions/new"
+fi
+if [[ "$review_on_open" == on ]]; then
+  step "If $repo is public, allow the pull_request_target trigger, which GitHub blocks on public repositories by default. Under Settings, Actions, Policies, add an event policy that allows it. Until then, reviews on open don't start; the sweep still runs:" \
+    "$url/settings/actions" "https://gh.io/securely-using-pull_request_target"
 fi
 step "Turn off \"Allow GitHub Actions to create and approve pull requests\":" \
   "$url/settings/actions"

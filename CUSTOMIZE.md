@@ -220,7 +220,7 @@ that merge or change code (1-6), and the scan (7) comes last.
 |---|---|---|
 | 0 | Should Claude review PRs: comment, label, and escalate to maintainers? | yes / yes / yes |
 | 0a | Should maintainers be able to tag "@claude" on issues and PRs for answers, investigations, and reviews? Claude only replies with a comment. This is separate from "@claude fix" (questions 4 and 5), which changes code. | yes / yes / yes |
-| 0b | Should Claude review each PR as soon as it opens or leaves draft, instead of at the next sweep? It reviews once per PR, not on every push. Each one is a Claude run, and anyone who opens a PR starts it; someone without write access who has more than 3 open PRs waits for the sweep. | yes / yes / yes |
+| 0b | Should Claude review each PR as soon as it opens or leaves draft, instead of at the next sweep? It reviews once per PR, not on every push. Each one is a Claude run, and anyone who opens a PR starts it; someone without write access who has more than 3 open PRs waits for the sweep. On a public repository, GitHub blocks the trigger this needs until an admin allows `pull_request_target` in the repository's Actions policies, so say that when you ask. | no / no / no |
 | 1 | Should Claude auto-merge dependency upgrades? | no / yes / yes |
 | 2 | Should Claude auto-merge trivial doc updates and typo fixes? | no / yes / yes |
 | 3 | Should Claude auto-merge PRs that pass CI and follow the code guidance (tests included, nothing risky, no protected files like CI workflows)? | no / yes / yes |
