@@ -138,7 +138,6 @@ Defaults per mode. Adjust in `mergatron.conf`.
 | | $\color{green}\text{conservative}$ | $\color{yellow}\text{normal}$ | $\color{red}\text{mayhem}$ |
 |---|:---:|:---:|:---:|
 | PR: review, label, escalate | ✅ | ✅ | ✅ |
-| PR: review as soon as it opens (`--review-on-open on`) | ❌ | ❌ | ❌ |
 | PR: merge (docs) | ❌ | ✅ | ✅ |
 | PR: merge (dependency upgrades) | ❌ | ✅ | ✅ |
 | PR: merge (small, tested) | ❌ | ✅ | ✅ |
@@ -150,6 +149,22 @@ Defaults per mode. Adjust in `mergatron.conf`.
 | PR: merge (`.github/`, not workflows) | ❌ | ❌ | ✅ |
 | Issue: close (by merging own fix) | ❌ | ❌ | ✅ |
 | Issue: open (weekly scan of the repo, up to 3) | ❌ | ❌ | ✅ |
+
+## Annoyance factor
+
+When the bot acts on PRs without being asked. Pick any with
+`--annoyance`, e.g. `--annoyance cron,open`, or `all`, or `none`. The same
+in every mode.
+
+| | Default |
+|---|:---:|
+| `cron`: sweep open PRs on a schedule | ✅ |
+| `open`: review a PR as soon as it opens | ❌ |
+| `push`: review a PR again on each push to it | ❌ |
+| `revisit`: go back to PRs it touched last | ❌ |
+
+`open` and `push` need GitHub's `pull_request_target` trigger, which public
+repositories block until an Actions policy allows it.
 
 ## Commands
 

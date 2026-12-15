@@ -33,7 +33,7 @@ ci-workflow = ci
 scan = off
 scan-cron = weekly
 max-issues = 3
-review-on-open = off
+annoyance = cron,open,push,revisit
 edit-github = no
 ```
 

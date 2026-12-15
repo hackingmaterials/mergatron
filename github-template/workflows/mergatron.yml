@@ -6,7 +6,8 @@ on:
   #   "0 16 * * *"    every day
   #   "0 16 * * 1"    Mondays
   #   "0 */6 * * *"   every 6 hours
-  # Delete the schedule block to run only when tagged or run by hand.
+  # The sweep runs only if annoyance in mergatron.conf has cron; setup.sh
+  # deletes the schedule block when it doesn't.
   # How many PRs each sweep may act on is max_prs_per_run in mergatron.conf.
   schedule:
     - cron: "0 16 * * 1-5"
@@ -19,14 +20,15 @@ on:
   # "@claude sweep" (or "@claude cron") runs the scheduled sweep now.
   issue_comment:
     types: [created]
-  # A PR opens, or leaves draft: review it now, not at the next sweep. This
-  # starts only the on_open job below, which holds no secrets. That job
+  # A PR opens or leaves draft (open, in annoyance in mergatron.conf), or
+  # gets new commits (push): review it now, not at the next sweep. This
+  # starts only the on_pr job below, which holds no secrets. That job
   # starts this workflow again for that PR alone. pull_request_target runs
   # from the default branch, also for PRs from forks; PR code is never
-  # checked out or run. setup.sh deletes this block and that job when
-  # review_on_open is off.
+  # checked out or run. setup.sh lists the types for open and push here, or
+  # deletes this block and that job when annoyance has neither.
   pull_request_target:
-    types: [opened, ready_for_review]
+    types: [opened, ready_for_review, synchronize]
   # CI finished on one of the bot's
   # own fix PRs: once all of it passes, review that PR now. setup.sh lists
   # the repo's CI workflows here, by name, or deletes this block when
@@ -37,12 +39,12 @@ on:
     branches: ["autofix/issue-*"]
 
 jobs:
-  # A PR opened or left draft. This job holds no secrets and runs no PR code.
-  # It reads the settings and starts this workflow again for that PR alone,
-  # so the bot reviews it the way a sweep would. It skips drafts, PRs that
-  # don't target the default branch, and the autofix bot's own PRs, which
-  # are reviewed when their CI passes.
-  on_open:
+  # A PR opened, left draft, or got new commits. This job holds no secrets
+  # and runs no PR code. It reads the settings and starts this workflow again
+  # for that PR alone, so the bot reviews it the way a sweep would. It skips
+  # drafts, PRs that don't target the default branch, and the autofix bot's
+  # own PRs, which are reviewed when their CI passes.
+  on_pr:
     if: >-
       github.event_name == 'pull_request_target' &&
       !github.event.pull_request.draft &&
@@ -63,9 +65,9 @@ jobs:
         with:
           ref: ${{ github.event.repository.default_branch }}
           sparse-checkout: .github
-      # Anyone can open PRs, and each review is a Claude run. So someone
-      # without write access who already has more than 3 open PRs waits for
-      # the sweep.
+      # Anyone can open PRs and push to them, and each review is a Claude
+      # run. So someone without write access who already has more than 3 open
+      # PRs waits for the sweep.
       - name: Start a review of this PR
         env:
           GH_TOKEN: ${{ github.token }}
@@ -73,12 +75,15 @@ jobs:
           BRANCH: ${{ github.event.repository.default_branch }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          ACTION: ${{ github.event.action }}
         run: |
           source .github/mergatron_lib.sh
           load_conf .github/mergatron.conf
-          [[ "$review_on_open" =~ ^(on|off)$ ]] || fail "bad review_on_open '$review_on_open'"
-          if [[ "$review_on_open" == off ]]; then
-            echo "review_on_open is off in mergatron.conf; the sweep handles this PR."
+          # New commits are "push" in annoyance; opening or leaving draft is "open".
+          what=open
+          [[ "$ACTION" != synchronize ]] || what=push
+          if ! annoys "$what"; then
+            echo "annoyance in mergatron.conf has no '$what'; nothing to do for this PR now."
             exit 0
           fi
           perm=$(gh api "repos/$REPO/collaborators/$PR_AUTHOR/permission" --jq .permission 2>/dev/null || echo none)
@@ -157,8 +162,15 @@ jobs:
           [[ "$mentions" =~ ^(on|off)$ ]] || fail "bad mentions '$mentions'"
           [[ "$max_comment_words" =~ ^[1-9][0-9]*$ ]] || fail "bad max_comment_words '$max_comment_words'"
           echo "max_prs=$max_prs_per_run" >>"$GITHUB_OUTPUT"
+          revisit=off
+          ! annoys revisit || revisit=on
+          echo "revisit=$revisit" >>"$GITHUB_OUTPUT"
           run=true
           trigger="${{ github.event_name }}"
+          if [[ "$trigger" == schedule ]] && ! annoys cron; then
+            echo "annoyance in mergatron.conf has no 'cron'; not sweeping."
+            run=false
+          fi
           if [[ "$trigger" == issue_comment ]]; then
             shopt -s nocasematch
             [[ "$BODY" =~ ^[[:space:]]*@claude[[:space:]]+(sweep|cron)[[:space:]]*$ ]] && trigger=sweep
@@ -194,8 +206,9 @@ jobs:
               echo "pr=$(jq -r .number <<<"$pr")" >>"$GITHUB_OUTPUT"
             fi
           fi
-          # A run for one PR: the on_open job started it when the PR opened,
-          # or a maintainer did by hand. Only for an open PR that is not a draft.
+          # A run for one PR: the on_pr job started it when the PR opened or
+          # got new commits, or a maintainer did by hand. Only for an open PR
+          # that is not a draft.
           if [[ "$trigger" == workflow_dispatch && -n "$PR_INPUT" ]]; then
             [[ "$PR_INPUT" =~ ^[0-9]+$ ]] || fail "'$PR_INPUT' is not a PR number"
             trigger=one_pr
@@ -237,7 +250,7 @@ jobs:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # The action refuses runs started by a bot unless it is listed here.
-          # The on_open job starts this workflow as github-actions[bot], and
+          # The on_pr job starts this workflow as github-actions[bot], and
           # CI on the bot's own fix PRs is started by claude[bot].
           allowed_bots: "github-actions[bot],claude[bot]"
           additional_permissions: |
@@ -252,9 +265,9 @@ jobs:
                  ${{ github.event.comment.html_url }} on #${{ github.event.issue.number }}
                  (a ${{ github.event.issue.pull_request && 'PR' || 'issue' }}). Handle only that, as
                  "When a maintainer tags you" in the rules says.
-               - If `one_pr`: review only #${{ steps.settings.outputs.pr }}. It was just opened or left
-                 draft, or a maintainer started this run for it. Handle only that PR, as
-                 "When a PR opens" in the rules says. Don't reply to anyone.
+               - If `one_pr`: review only #${{ steps.settings.outputs.pr }}. It just opened, left draft,
+                 or got new commits, or a maintainer started this run for it. Handle only that
+                 PR, as "When a PR opens or changes" in the rules says. Don't reply to anyone.
                - If `ci_passed`: CI just passed on #${{ steps.settings.outputs.pr }}, the autofix bot's own
                  PR. Handle only that PR, as the rules say, even if it is a draft. Don't reply to anyone.
                - Otherwise (`schedule`, `workflow_dispatch`, or `sweep`, which is maintainer
@@ -264,6 +277,7 @@ jobs:
                  Skip drafts. Take an action (comment, tag, label, or merge) on at most
                  ${{ steps.settings.outputs.max_prs }} PRs this run, then stop. PRs you skip without acting
                  (drafts, no new activity since your last comment) do not count toward the limit.
+                 Revisit is ${{ steps.settings.outputs.revisit }} for this sweep: see "Revisiting PRs" in the rules.
             3. For each PR, inspect it with `gh pr view <n> --comments`, `gh pr diff <n>`,
                and `gh pr checks <n>`. For a failed check, read its log with
                `gh run view <run-id> --log-failed` (the run ID is in the check's link).

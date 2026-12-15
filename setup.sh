@@ -27,10 +27,17 @@
 #                           in UTC [weekdays, 9am Pacific]
 #   --max-prs N             PRs each sweep may act on [5]
 #   --mentions on|off       maintainers can tag "@claude" on issues and PRs [on]
-#   --review-on-open on|off the bot reviews each PR as soon as it opens or
-#                           leaves draft, instead of at the next sweep. On a
-#                           public repository, GitHub blocks the trigger this
-#                           needs until an Actions policy allows it [off]
+#   --annoyance LIST        the annoyance factor: when the bot acts on PRs
+#                           without being asked. Any of these, separated by
+#                           commas, or all, or none [cron]:
+#                             cron     on the --cron schedule (the sweep)
+#                             open     when a PR opens or leaves draft
+#                             push     each time commits are pushed to a PR
+#                             revisit  on a sweep, also PRs where the bot was
+#                                      the last to comment
+#                           On a public repository, GitHub blocks the trigger
+#                           that open and push need until an Actions policy
+#                           allows it. "--cron never" takes cron out.
 #   --no-autofix            no "@claude fix" in normal or mayhem mode
 #   --autofix-retries N     when CI fails on the bot's own issue-fix PR, fix
 #                           it again up to N times, then hand it to a person;
@@ -100,7 +107,7 @@ read_prefs() {
       cron) cron="$value" ;;
       max-prs) max_prs="$value" ;;
       mentions) mentions="$value" ;;
-      review-on-open) review_on_open="$value" ;;
+      annoyance) annoyance="$value" ;;
       autofix)
         [[ "$value" =~ ^(on|off)$ ]] || die "$file: autofix must be on or off"
         autofix="$value" ;;
@@ -174,7 +181,7 @@ mode=conservative
 cron=weekdays
 max_prs=5
 mentions=on
-review_on_open=off
+annoyance=""
 autofix=on
 retries=3
 ci_workflows=()
@@ -214,7 +221,7 @@ while [[ $# -gt 0 ]]; do
     --cron) need "$@"; cron="$2"; shift 2 ;;
     --max-prs) need "$@"; max_prs="$2"; shift 2 ;;
     --mentions) need "$@"; mentions="$2"; shift 2 ;;
-    --review-on-open) need "$@"; review_on_open="$2"; shift 2 ;;
+    --annoyance) need "$@"; annoyance="$2"; shift 2 ;;
     --no-autofix) autofix=off; shift ;;
     --autofix-retries) need "$@"; retries="$2"; shift 2 ;;
     --ci-workflow)
@@ -241,7 +248,6 @@ done
 [[ "$mode" =~ ^(conservative|normal|mayhem)$ ]] || die "--mode must be conservative, normal, or mayhem"
 [[ "$max_prs" =~ ^[1-9][0-9]*$ ]] || die "--max-prs must be a whole number above 0"
 [[ "$mentions" =~ ^(on|off)$ ]] || die "--mentions must be on or off"
-[[ "$review_on_open" =~ ^(on|off)$ ]] || die "--review-on-open must be on or off"
 # Print the cron expression for $2 (weekdays, daily, ...), or nothing for
 # never. $1 names the option, for errors.
 cron_for() {
@@ -271,6 +277,24 @@ when_for() {
   esac
 }
 cron_expr=$(cron_for --cron "$cron")
+# The annoyance factor: which of cron, open, push, and revisit are on, in
+# that order. Unset means cron. "--cron never" takes cron out, and without
+# cron there is no schedule.
+[[ -n "$annoyance" ]] || annoyance=cron
+[[ "$annoyance" != all ]] || annoyance=cron,open,push,revisit
+for a in ${annoyance//,/ }; do
+  [[ "$a" =~ ^(cron|open|push|revisit|none)$ ]] ||
+    die "--annoyance must list any of cron, open, push, revisit (or all, or none); got '$a'"
+done
+# True if $1 is in the list as given.
+annoys() { [[ " ${annoyance//,/ } " == *" $1 "* ]]; }
+annoy=()
+for a in cron open push revisit; do
+  if annoys "$a" && [[ "$a" != cron || -n "$cron_expr" ]]; then annoy+=("$a"); fi
+done
+annoyance=none
+if [[ ${#annoy[@]} -gt 0 ]]; then annoyance=$(IFS=,; echo "${annoy[*]}"); fi
+annoys cron || cron_expr=""
 scan_asked="$scan"
 if [[ -z "$scan" ]]; then
   scan=off
@@ -398,7 +422,7 @@ conf=mergatron.conf
 set_line "$conf" "mode = " "mode = $mode"
 set_line "$conf" "max_prs_per_run = " "max_prs_per_run = $max_prs"
 set_line "$conf" "mentions = " "mentions = $mentions"
-set_line "$conf" "review_on_open = " "review_on_open = $review_on_open"
+set_line "$conf" "annoyance = " "annoyance = $annoyance"
 set_line "$conf" "allow_no_ci = " "allow_no_ci = $allow_no_ci"
 if [[ "$mode" != conservative && "$autofix" == off ]]; then set_line "$conf" "# autofix = off" "autofix = off"; fi
 set_line "$conf" "autofix_retries = " "autofix_retries = $retries"
@@ -425,10 +449,17 @@ if [[ -z "$cron_expr" ]]; then
 else
   set_line "$wf" "    - cron: " "    - cron: \"$cron_expr\""
 fi
-# Without review_on_open, PRs don't start the workflow at all.
-if [[ "$review_on_open" == off ]]; then
-  drop_block "$wf" "  # A PR opens, or leaves draft" "    types: [opened, ready_for_review]"
-  drop_block "$wf" "  # A PR opened or left draft" "          gh workflow run mergatron.yml"
+# PRs start the workflow only for the events open and push need. With
+# neither, they don't start it at all.
+if annoys open && annoys push; then
+  :
+elif annoys open; then
+  set_line "$wf" "    types: [opened, " "    types: [opened, ready_for_review]"
+elif annoys push; then
+  set_line "$wf" "    types: [opened, " "    types: [synchronize]"
+else
+  drop_block "$wf" "  # A PR opens or leaves draft" "    types: [opened, "
+  drop_block "$wf" "  # A PR opened, left draft, or got new commits" "          gh workflow run mergatron.yml"
 fi
 if [[ "$mode" == conservative ]]; then
   # Conservative never merges, so the bot doesn't get the merge guard.
@@ -485,7 +516,7 @@ options="$options"$'\n'"autofix-retries = $retries_asked"
 for w in ${ci_asked[@]+"${ci_asked[@]}"}; do options="$options"$'\n'"ci-workflow = $w"; done
 if [[ -n "$scan_asked" ]]; then options="$options"$'\n'"scan = $scan_asked"; fi
 options="$options"$'\n'"scan-cron = $scan_cron"$'\n'"max-issues = $max_issues"
-options="$options"$'\n'"review-on-open = $review_on_open"
+options="$options"$'\n'"annoyance = $annoyance"
 if [[ -n "$edit_github_asked" ]]; then options="$options"$'\n'"edit-github = $edit_github_asked"; fi
 file_list=""
 for f in "${files[@]}"; do file_list="$file_list${file_list:+$'\n'}- \`$f\`"; done
@@ -559,6 +590,19 @@ step() {
 }
 
 when=$(when_for "$cron")
+annoys cron || when=$(when_for never)
+# The annoyance factor, in words.
+annoy_words=""
+for a in ${annoy[@]+"${annoy[@]}"}; do
+  case "$a" in
+    cron) w="on the schedule" ;;
+    open) w="when a PR opens" ;;
+    push) w="on each push to a PR" ;;
+    revisit) w="again on PRs it touched last" ;;
+  esac
+  annoy_words+="${annoy_words:+, }$w"
+done
+[[ -n "$annoy_words" ]] || annoy_words="none: only when tagged or run by hand"
 url="https://github.com/$repo"
 
 section "Files"
@@ -570,7 +614,7 @@ field "Mode" "$mode"
 field "Sweeps open PRs" "$when"
 field "PRs per sweep" "up to $max_prs"
 field '"@claude" mentions' "$mentions"
-field "Review PRs on open" "$review_on_open"
+field "Annoyance factor" "$annoy_words"
 if [[ "$mode" != conservative ]]; then
   field '"@claude fix"' "$autofix"
   if [[ "$autofix" == on ]]; then
@@ -626,8 +670,8 @@ if [[ "$pip_tools" == true ]]; then
   step "For CI on the dependency PRs: add a personal access token as a PAT secret:" \
     "https://github.com/settings/personal-access-tokens/new" "then $url/settings/secrets/actions/new"
 fi
-if [[ "$review_on_open" == on ]]; then
-  step "If $repo is public, allow the pull_request_target trigger, which GitHub blocks on public repositories by default. Under Settings, Actions, Policies, add an event policy that allows it. Until then, reviews on open don't start; the sweep still runs:" \
+if annoys open || annoys push; then
+  step "If $repo is public, allow the pull_request_target trigger, which GitHub blocks on public repositories by default. Under Settings, Actions, Policies, add an event policy that allows it. Until then, opening or pushing to a PR starts nothing; sweeps and mentions still work:" \
     "$url/settings/actions" "https://gh.io/securely-using-pull_request_target"
 fi
 step "Turn off \"Allow GitHub Actions to create and approve pull requests\":" \
