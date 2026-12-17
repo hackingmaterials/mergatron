@@ -1,14 +1,12 @@
 #!/usr/bin/env bash
-# Both template workflows that answer a maintainer's "@claude" comment must
-# acknowledge it with an 👀 reaction (issue #5).
+# The command job, the only place that reads a maintainer's "@claude"
+# comment, acknowledges it with an 👀 reaction (issue #5), whatever the
+# command.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
-status=0
-for wf in github-template/workflows/mergatron.yml github-template/workflows/mergatron_autofix.yml; do
-  if ! grep -qF 'issues/comments/${{ github.event.comment.id }}/reactions' "$wf" ||
-    ! grep -qF 'content=eyes' "$wf"; then
-    echo "$wf: no 👀 reaction on the triggering comment"
-    status=1
-  fi
-done
-exit $status
+wf=github-template/workflows/mergatron.yml
+job=$(awk '/^  command:/ { s = 1; next } /^  [a-z_]+:$/ { s = 0 } s' "$wf")
+if ! grep -qF 'issues/comments/$COMMENT_ID/reactions' <<<"$job" || ! grep -qF 'content=eyes' <<<"$job"; then
+  echo "$wf: the command job doesn't react 👀 to the comment"
+  exit 1
+fi

@@ -1,6 +1,8 @@
-# Read the repository and open issues for real problems: bugs, security
-# problems, docs that contradict the code. Claude reads the default branch;
-# nothing is run or changed. Its only way to open an issue is
+# claude_scan in mergatron_lib.sh: read the repository and open issues for
+# real problems: bugs, security problems, docs that contradict the code.
+# The schedule, a run by hand, and "@claude scan <focus>" (through the
+# command job in mergatron.yml) all start this same run. Claude reads the
+# default branch; nothing is run or changed. Its only way to open an issue is
 # .github/mergatron_issue.sh, which allows at most scan_max_issues per run.
 # Runs only with scan = on in .github/mergatron.conf.
 name: mergatron-scan
@@ -13,7 +15,7 @@ on:
   # Delete the schedule block to scan only when run by hand.
   schedule:
     - cron: "0 16 * * 1"
-  workflow_dispatch: # run manually from the Actions tab
+  workflow_dispatch: # by hand from the Actions tab, or "@claude scan"
     inputs:
       focus:
         description: What to look at (optional), e.g. "the file parsers"

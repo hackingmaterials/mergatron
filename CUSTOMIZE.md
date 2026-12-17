@@ -562,7 +562,7 @@ Put each rule where it fits:
 
 | The guidance is about | Where it goes |
 |---|---|
-| A kind of PR that needs its own review, e.g. submissions or plug-ins | A new `## <Kind of PR>` section in `mergatron_rules.md`, before "When a maintainer tags you": how to recognize it, what to check, and what to put in the comment. If it must always reach a human, also list its paths under "Domain risk areas" and add a `protected` pattern in `mergatron.conf`. |
+| A kind of PR that needs its own review, e.g. submissions or plug-ins | A new `## <Kind of PR>` section in `mergatron_rules.md`, before "Commands and actions": how to recognize it, what to check, and what to put in the comment. If it must always reach a human, also list its paths under "Domain risk areas" and add a `protected` pattern in `mergatron.conf`. |
 | Paths that always need a human | "Domain risk areas" in `mergatron_rules.md`, and a `protected` pattern in `mergatron.conf` |
 | Rules for contributors | "Contribution requirements" in `mergatron_rules.md` |
 | Who handles which area | "Area owners" in `mergatron_rules.md`. Only handles the person gives, with write access. |

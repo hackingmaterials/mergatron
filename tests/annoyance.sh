@@ -40,7 +40,7 @@ made() {
     grep -qxF "    types: [$3]" "$wf" || fail "$what: the PR trigger's types aren't [$3]"
     grep -qx '  on_pr:' "$wf" || fail "$what: no on_pr job"
   fi
-  for line in '  triage:' '  issue_comment:' '  workflow_dispatch: # run manually from the Actions tab'; do
+  for line in '  command:' '  triage:' '  issue_comment:' '  workflow_dispatch:'; do
     grep -qxF -- "$line" "$wf" || fail "$what: removed '$line'"
   done
   python3 -c 'import sys, yaml; yaml.safe_load(open(sys.argv[1]))' "$wf" 2>/dev/null ||
@@ -92,7 +92,7 @@ fi
 # The job that a PR starts: no secrets, no Claude, and the default branch's
 # files, never the PR's.
 t=github-template/workflows/mergatron.yml
-job=$(awk '/^  on_pr:/ { s = 1 } /^  triage:/ { s = 0 } s' "$t")
+job=$(awk '/^  on_pr:/ { s = 1; next } /^  [a-z_]+:$/ { s = 0 } s' "$t")
 [[ -n "$job" ]] || fail "$t has no on_pr job"
 if grep -q 'secrets\.' <<<"$job"; then fail "the on_pr job uses a secret"; fi
 if grep -q 'claude-code-action' <<<"$job"; then fail "the on_pr job runs Claude"; fi
@@ -104,7 +104,7 @@ grep -qF 'allowed_bots: "github-actions[bot],claude[bot]"' "$t" ||
 
 # Run the job's script with a gh that answers from STUB_PERM and STUB_OPEN,
 # and records the review it starts.
-awk '/^  on_pr:/ { s = 1 } /^  triage:/ { s = 0 } s && /^        run: \|/ { r = 1; next } s && r' "$t" |
+awk '/^  on_pr:/ { s = 1; next } /^  [a-z_]+:$/ { s = 0 } s && /^        run: \|/ { r = 1; next } s && r' "$t" |
   sed 's/^          //' >"$tmp/on_pr.sh"
 mkdir -p "$tmp/bin" "$tmp/repo/.github"
 cp github-template/mergatron_lib.sh "$tmp/repo/.github/"

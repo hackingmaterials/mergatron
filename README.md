@@ -179,14 +179,32 @@ Private repositories don't need this.
 
 ## Commands
 
-Write access only.
+Write access only. The command is the word right after the comment's first
+`@claude`. Each command runs exactly one action, and the bot does nothing
+by itself that a command can't also start:
+
+| Command | Also runs by itself when |
+|---|---|
+| `@claude sweep` | the schedule comes (`cron`) |
+| `@claude review` | a PR opens or gets commits (`open`, `push`); CI passes on the bot's PR |
+| `@claude fix` | CI fails on the bot's PR (up to `autofix_retries`) |
+| `@claude scan` | the scan schedule comes |
+| `@claude <question>` | never |
 
 ### `@claude <question>`
 
+Answers only: no labels, reviews, or merges.
+
 | | $\color{green}\text{conservative}$ | $\color{yellow}\text{normal}$ | $\color{red}\text{mayhem}$ |
 |---|:---:|:---:|:---:|
-| PR: answer, review | ✅ | ✅ | ✅ |
+| PR: answer | ✅ | ✅ | ✅ |
 | Issue: answer, investigate | ✅ | ✅ | ✅ |
+
+### `@claude review`
+
+| | $\color{green}\text{conservative}$ | $\color{yellow}\text{normal}$ | $\color{red}\text{mayhem}$ |
+|---|:---:|:---:|:---:|
+| PR: review now, as a sweep would | ✅ | ✅ | ✅ |
 
 ### `@claude fix <request>`
 
@@ -201,6 +219,12 @@ Write access only.
 | | $\color{green}\text{conservative}$ | $\color{yellow}\text{normal}$ | $\color{red}\text{mayhem}$ |
 |---|:---:|:---:|:---:|
 | PRs: sweep now | ✅ | ✅ | ✅ |
+
+### `@claude scan <focus>`
+
+| | $\color{green}\text{conservative}$ | $\color{yellow}\text{normal}$ | $\color{red}\text{mayhem}$ |
+|---|:---:|:---:|:---:|
+| Repo: scan now, open issues | ❌ | ❌ | ✅ |
 
 ## Never
 
