@@ -20,7 +20,7 @@ escalation contact first. Edit a line to change what the next run uses.
 
 ```text
 repo = hackingmaterials/mergatron
-mode = mayhem
+mode = ultra-mayhem
 maintainer = @ardunn
 cron = 0 16 * * 2
 max-prs = 5
@@ -33,7 +33,7 @@ ci-workflow = ci
 scan = off
 scan-cron = weekly
 max-issues = 3
-annoyance = cron,revisit
+revisit = on
 edit-github = no
 ```
 
