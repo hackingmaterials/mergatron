@@ -142,8 +142,9 @@ annoys() {
 
 # Read a PR's JSON (with statusCheckRollup) on stdin and print the state of
 # its checks: none, pending, failed (a check failed and none are still
-# running), passed (all green), or other (e.g. cancelled, or waiting for
-# approval). Green means what mergatron_guard.sh accepts.
+# running), passed (all green, and at least one succeeded), or other (e.g.
+# cancelled, waiting for approval, or all skipped or neutral). Green means
+# what mergatron_guard.sh accepts.
 ci_state() {
   jq -r '[.statusCheckRollup[]?
       | (((.conclusion // "") | if . == "" then null else . end) // .status // .state // "")
@@ -151,7 +152,7 @@ ci_state() {
     | if ($r | length) == 0 then "none"
       elif any($r[]; IN("QUEUED", "IN_PROGRESS", "PENDING", "EXPECTED", "WAITING", "REQUESTED")) then "pending"
       elif any($r[]; IN("FAILURE", "TIMED_OUT", "STARTUP_FAILURE", "ERROR")) then "failed"
-      elif all($r[]; IN("SUCCESS", "NEUTRAL", "SKIPPED")) then "passed"
+      elif all($r[]; IN("SUCCESS", "NEUTRAL", "SKIPPED")) and any($r[]; . == "SUCCESS") then "passed"
       else "other" end'
 }
 
