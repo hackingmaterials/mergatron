@@ -13,7 +13,7 @@ This document determines how mergatron is performed.
 ## Mode
 
 Read `mode` in `.github/mergatron.conf` at the start of every run. It is
-`conservative`, `normal`, or `mayhem`. If it is missing or any other value,
+`conservative`, `normal`, `mayhem`, or `ultra-mayhem`. If it is missing or any other value,
 act as `conservative`.
 
 - **conservative:** code review only. Comment, label, and escalate; never
@@ -22,6 +22,9 @@ act as `conservative`.
   own `autofix/*` PRs.
 - **mayhem:** also merge anything that passes CI and your review, the bot's
   own PRs included. Rule 1 shrinks to its "every mode" list.
+- **ultra-mayhem:** mayhem, and the workflow also starts you on each PR as
+  it opens and on each push (`claude_review_pr`). Everything said here
+  about mayhem applies to it too.
 
 The rest of that file refines the mode, e.g. which kinds of PR may merge.
 `merge_own_fixes = yes` or `no` there overrides whether the bot's own
@@ -99,9 +102,10 @@ request, no merge). If they want those, tell them to comment
 ## claude_review_pr
 
 Review one PR, which the workflow names. It starts when a maintainer
-comments `@claude review`, or by itself: `annoyance` in mergatron.conf can
-start it when the PR opens or leaves draft (`open`), or each time commits
-are pushed to it (`push`); CI passing on the bot's own PR starts it too.
+comments `@claude review`, or by itself: in mergatron.conf,
+`review_on_open = on` starts it when the PR opens or leaves draft, and
+`review_on_push = on` each time commits are pushed to it; CI passing on the
+bot's own PR starts it too.
 Nobody asked a question, so reply to no one. Apply the rules below to that
 PR only, as you would in a sweep, even if it is a draft. If you commented
 on it before, "General conduct" still applies: say only what changed, and
@@ -116,8 +120,8 @@ sweep merges the PR once CI passes.
 ## Revisiting PRs
 
 A sweep skips a PR where you were the last to act: yours is the latest
-comment, and there are no commits or comments since. With `revisit` in
-`annoyance` in mergatron.conf, it doesn't. The workflow tells you whether
+comment, and there are no commits or comments since. With `revisit = on` in
+mergatron.conf, it doesn't. The workflow tells you whether
 revisit is on for the sweep.
 
 With revisit on, look at such a PR again, as the rules below say. Its CI may
@@ -168,7 +172,7 @@ If the PR also matches rule 3 or 4, include that in the same comment.
     - Example: docs change that seems to misrepresent the way the code actually works
     - Example: code change flipping the sign of a result, but the original sign appears correct to you
 
-**Unless the mode is mayhem,** also escalate when the PR:
+**Unless the mode is mayhem or ultra-mayhem,** also escalate when the PR:
 
 - Changes what the code computes, even slightly:
     - formulas, constants, units, or signs
@@ -211,7 +215,7 @@ with the summary "Looks ready to merge" and say why the bot couldn't merge
 it. If it refuses for another reason, go on to the next rule.
 
 - The PR is a kind this repo merges. Normal mode merges `deps`, `docs`, and
-  `tested`; mayhem adds `reviewed`. `merge` lines in `.github/mergatron.conf`
+  `tested`; mayhem and ultra-mayhem add `reviewed`. `merge` lines in `.github/mergatron.conf`
   replace those lists.
   - **`deps`:** the automated dependency PR. Its head branch matches
     `deps_branch`, it comes from this repository (not a fork), and it only
@@ -225,7 +229,7 @@ it. If it refuses for another reason, go on to the next rule.
   - **`reviewed`:** any other PR that got past rule 1 and that you are 90%+
     confident is correct and complete. It may lack new tests.
 - It isn't from an `autofix/*` branch, unless `merge_own_fixes` is `yes`
-  (the default only in mayhem). Otherwise, escalate those to the maintainer
+  (the default only in mayhem and ultra-mayhem). Otherwise, escalate those to the maintainer
   who asked for the fix: `requester=` in the hidden
   `<!-- mergatron: ... -->` line at the end of the PR body names them.
 - The description matches the diff

@@ -157,17 +157,18 @@ mergatron changed, without asking the person again.
 Always start this step by showing the person this table and the note
 under it, word for word. Do this even if they already named a mode.
 
-> | | conservative | normal | mayhem |
-> |---|---|---|---|
-> | Review PRs: comment, label, escalate | yes | yes | yes |
-> | Merge docs, dependency upgrades, small changes with tests | no | yes | yes |
-> | Merge anything that passes CI and review | no | no | yes |
-> | "@claude fix" on an issue opens a PR | no | yes, a draft | yes, ready |
-> | "@claude fix" on a PR commits to it | no | yes | yes |
-> | Retry its own fix PRs until CI passes (up to 3 times), then hand them to a maintainer | no | yes | yes |
-> | Merge its own fixes | no | no | yes |
-> | Scan the repo weekly and open issues for problems it finds | no | no | yes |
-> | Always escalate security and cost risks, protected files, domain risk areas | yes | yes | yes |
+> | | conservative | normal | mayhem | ultra-mayhem |
+> |---|---|---|---|---|
+> | Review PRs: comment, label, escalate | yes | yes | yes | yes |
+> | Review each PR as it opens and on each push (needs a GitHub setting on public repos) | no | no | no | yes |
+> | Merge docs, dependency upgrades, small changes with tests | no | yes | yes | yes |
+> | Merge anything that passes CI and review | no | no | yes | yes |
+> | "@claude fix" on an issue opens a PR | no | yes, a draft | yes, ready | yes, ready |
+> | "@claude fix" on a PR commits to it | no | yes | yes | yes |
+> | Retry its own fix PRs until CI passes (up to 3 times), then hand them to a maintainer | no | yes | yes | yes |
+> | Merge its own fixes | no | no | yes | yes |
+> | Scan the repo weekly and open issues for problems it finds | no | no | yes | yes |
+> | Always escalate security and cost risks, protected files, domain risk areas | yes | yes | yes | yes |
 >
 > **You can adjust any of this later.** Switch modes by editing the `mode`
 > line in `.github/mergatron.conf`. Change single behaviors with the other
@@ -178,9 +179,9 @@ under it, word for word. Do this even if they already named a mode.
 > mode always wins: it stops every merge and commit.
 
 If the person named a mode, say which column applies and carry on.
-Otherwise ask which mode they want. Always offer all three, conservative,
-normal, and mayhem, and mark one as recommended. If you ask with a
-multiple-choice tool, give exactly those three options. Recommend one this
+Otherwise ask which mode they want. Always offer all four, conservative,
+normal, mayhem, and ultra-mayhem, and mark one as recommended. If you ask
+with a multiple-choice tool, give exactly those four options. Recommend one this
 way:
 - **Recommend conservative** if any of these hold:
   - merging deploys or publishes with no further human step;
@@ -189,7 +190,10 @@ way:
   - CI doesn't run tests on PRs, or the default branch's CI is red;
   - no human has merged anything in 12 months.
 - **Otherwise recommend normal.**
-- **Mayhem** is always available. Offer it like the others.
+- **Mayhem** and **ultra-mayhem** are always available. Offer them like the
+  others. Ultra-mayhem is mayhem that also reviews each PR as it opens and
+  on each push; say that on a public repository this needs the GitHub
+  setting under "Acting unasked" below.
 
 Then ask this, word for word (with the chosen mode), as yes or no, with yes
 as the default:
@@ -204,7 +208,7 @@ as the default:
   - Ask only the maintainers question at the end of this step, unless the
     person already named maintainers.
   - In step 2, leave out `--cron`, `--max-prs`, `--mentions`,
-    `--annoyance`, `--autofix-retries`, `--scan`, and `--edit-github`, so
+    `--revisit`, `--review-on-open`, `--review-on-push`, `--autofix-retries`, `--scan`, and `--edit-github`, so
     `setup.sh` uses its defaults. Don't write answers into
     `mergatron.conf`.
   - Skip the style questions. Still ask the custom guidance question at
@@ -212,8 +216,9 @@ as the default:
   - In step 3, do only "Write the custom guidance", then go on to step 5.
 
 Then ask these questions **one at a time**, in order. Each is yes or no,
-except 0b, the Annoyance Factor, where the person picks any of four
-choices; offer the chosen mode's answer as the default. Skip 0a and 0b if
+except 0b, where the person picks any of four choices; offer the chosen
+mode's answer as the default. The table shows conservative / normal /
+mayhem; ultra-mayhem's answers are mayhem's, except 0b. Skip 0a and 0b if
 0 is no, and 5a and 5b if 5 is no. The comment-only questions (0, 0a, 0b)
 come before the ones that merge or change code (1-6), and the scan (7)
 comes last.
@@ -222,7 +227,7 @@ comes last.
 |---|---|---|
 | 0 | Should Claude review PRs: comment, label, and escalate to maintainers? | yes / yes / yes |
 | 0a | Should maintainers be able to tag "@claude" on issues and PRs for answers, investigations, and reviews? Claude only replies with a comment. This is separate from "@claude fix" (questions 4 and 5), which changes code. | yes / yes / yes |
-| 0b | **Annoyance Factor:** when should Claude act on PRs without being asked? Ask it as "Annoyance Factor" below says. | schedule only / schedule only / schedule only |
+| 0b | When should Claude act on PRs without being asked? Ask it as "Acting unasked" below says. | schedule only / schedule only / schedule only (ultra-mayhem: schedule, opens, push) |
 | 1 | Should Claude auto-merge dependency upgrades? | no / yes / yes |
 | 2 | Should Claude auto-merge trivial doc updates and typo fixes? | no / yes / yes |
 | 3 | Should Claude auto-merge PRs that pass CI and follow the code guidance (tests included, nothing risky, no protected files like CI workflows)? | no / yes / yes |
@@ -233,12 +238,12 @@ comes last.
 | 6 | Should Claude be able to merge and commit changes to `.github/`, such as issue templates and Dependabot config? Workflows and Claude's own rules and settings stay protected either way. | no / no / yes |
 | 7 | Should Claude read the whole repo on a schedule and open issues for real problems it finds: bugs, security problems, and docs that contradict the code? It opens at most 3 per scan, labeled "found by bot", and doesn't fix them by itself; a maintainer can comment "@claude fix" on one. Each scan is one Claude run. | no / no / yes |
 
-**Annoyance Factor (0b).** Ask this as one question where the person can
-pick several choices, or none. Use that name for it. If you ask with a
-multiple-choice tool, make it multi-select, with exactly these four
-choices; otherwise show them as this list and ask which ones they want:
+**Acting unasked (0b).** Ask this as one question where the person can
+pick several choices, or none. If you ask with a multiple-choice tool, make
+it multi-select, with exactly these four choices; otherwise show them as
+this list and ask which ones they want:
 
-> **Annoyance Factor:** when should Claude act on PRs without being asked?
+> When should Claude act on PRs without being asked?
 > Pick any, or none.
 >
 > - **On a schedule.** It sweeps the open PRs, e.g. every weekday.
@@ -251,19 +256,27 @@ choices; otherwise show them as this list and ask which ones they want:
 >   such as CI finishing, or reminds whoever the PR waits on. Otherwise it
 >   skips those PRs until someone else does something.
 
-The default is the schedule only. With none, Claude acts only when a
+The default is the schedule only, in every mode but ultra-mayhem, whose
+default adds "opens" and "push". With none, Claude acts only when a
 maintainer tags it or runs the workflow by hand. When you ask, also say:
 - Each review is a Claude run. With "opens" or "push", anyone who can open
   a PR starts one; someone without write access who has more than 3 open
   PRs waits for the sweep.
-- "Opens" and "push" need the `pull_request_target` trigger. On a public
-  repository, GitHub blocks it until an admin allows it in the
-  repository's Actions policies. `setup.sh` lists that step.
+- "Opens" and "push" need the `pull_request_target` trigger, which GitHub
+  blocks on public repositories. If the repo is public and they pick
+  either, tell them they must allow it, and how: in the repo, Settings →
+  Actions → Policies → new policy; set it to active (not Evaluate), target
+  `.github/workflows/mergatron.yml`, and under Restrict events allow
+  `pull_request_target`. Until then each PR open or push starts a run that
+  fails at startup. Offer to wait while they do it, and check with
+  `gh api repos/OWNER/REPO/actions/policies/ID` that the policy's `rules`
+  list isn't empty. `setup.sh` lists the step too.
 
-Pass the answer to `setup.sh` as `--annoyance` with the choices picked, in
-this order and separated by commas: `cron` (schedule), `open`, `push`,
-`revisit` (touched last). For example `--annoyance cron,open`. Pass
-`--annoyance none` if they pick none.
+Pass the answer to `setup.sh` as one option per choice: without the
+schedule, `--cron never`; with "opens", `--review-on-open on`; with "push",
+`--review-on-push on`; with "touched last", `--revisit on`. In ultra-mayhem,
+pass `--review-on-open off` or `--review-on-push off` for the ones they
+don't pick. The others are off by default.
 
 Merging a PR after Claude commits to it (4) follows the answer to 3.
 If the mode is conservative and any of 1-6 is yes, switch to normal and
@@ -277,10 +290,9 @@ answer to 6 as `--edit-github yes` or `--edit-github no`, and the answer to
 retries, pass that number.
 
 Then ask about two settings, one per message, offering the defaults. Ask
-how often it sweeps only if the Annoyance Factor has the schedule. If 0
-is no, skip
-them: the bot then never acts on PRs by itself and ignores mentions
-(`--annoyance none --mentions off`); only "@claude fix" works.
+how often it sweeps only if 0b has the schedule. If 0 is no, skip them:
+the bot then never acts on PRs by itself and ignores mentions
+(`--cron never --mentions off`); only "@claude fix" works.
 
 | Setting | Choices | Default | `setup.sh` option |
 |---|---|---|---|
@@ -417,7 +429,8 @@ In this directory:
 
 ```sh
 ./setup.sh --repo OWNER/REPO --mode MODE --maintainer @DEFAULT \
-  --annoyance LIST --cron WHEN --max-prs N --mentions on|off \
+  --cron WHEN --revisit on|off --review-on-open on|off \
+  --review-on-push on|off --max-prs N --mentions on|off \
   --autofix-retries N \
   --edit-github yes|no --scan on|off --scan-cron WHEN --max-issues N
 ```
@@ -440,7 +453,8 @@ Add these as needed:
   has any CI.
 
 Only run `setup.sh` when there is no output yet, or to switch between
-conservative and normal or mayhem. That switch changes which files exist;
+conservative and the other modes, or to or from ultra-mayhem. Those
+switches change which files exist or which triggers the workflow has;
 normal to mayhem and back is just the `mode` line.
 To rerun it, pass `--preferences output/REPO/.github/MY_PREFERENCES.md`
 and only the options that change: it keeps the rest, and the
@@ -595,7 +609,7 @@ mode, which never merges or commits.
 | The bot to sweep more or less often | The `cron` line in `.github/workflows/mergatron.yml`. A maintainer can also comment `@claude sweep` on any issue or PR to sweep now. |
 | More or fewer PRs handled per sweep | `max_prs_per_run` |
 | Maintainers unable to tag "@claude" | `mentions = off` |
-| The bot to act on PRs by itself more or less often (the Annoyance Factor) | `annoyance = ` any of `cron`, `open`, `push`, `revisit`, or `none`. Removing a word turns it off. To add `cron`, `open`, or `push` when `workflows/mergatron.yml` lacks its trigger, rerun `setup.sh` with `--annoyance`. |
+| The bot to act on PRs by itself more or less often | `revisit`, `review_on_open`, `review_on_push` = `on` or `off`. Turning off works here; turning `review_on_open` or `review_on_push` on when `workflows/mergatron.yml` lacks the `pull_request_target` trigger needs `setup.sh` with `--review-on-open on` or `--review-on-push on`. The sweep's schedule is the `cron` line in that workflow. |
 | Different kinds of PR merged | `merge = docs`, `deps`, `tested`, `reviewed`, or `none`. Repeat for several; the list replaces the mode's. |
 | No "@claude fix" on PRs, or on issues | `autofix_prs = off`, `autofix_issues = off`. With both off, delete the autofix files. |
 | The bot to merge its own issue-fix PRs, or not | `merge_own_fixes = yes` or `no` |
@@ -614,6 +628,8 @@ Before the files are copied into the repo, they are under
 `output/REPO/.github/`; edit them there.
 
 To change the mode itself, between normal and mayhem, edit the `mode` line.
+To or from ultra-mayhem, rerun `setup.sh`, so the workflow gets or drops the
+`pull_request_target` trigger.
 To or from conservative, rerun `setup.sh` (step 2), so the files match the
 mode. Switching to conservative by editing the
 `mode` line alone also works at once: both gate scripts then refuse

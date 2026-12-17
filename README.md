@@ -11,15 +11,17 @@
 Generate an AI auto-triage/fix/merge configuration for GitHub. The idea is 
 that the repos run themselves, exactly as you intend. 
 
-It has three presets which may make it easier to use, these are:
+It has four presets which may make it easier to use, these are:
 
 - conservative (bot just reviews)
 - normal (bot reviews everything, automerges small things)
 - mayhem (bot merges its own code)
+- ultra-mayhem (mayhem, and it reviews every PR as it opens and on each push)
 
 Each mode gains capability over the one before it: ${\color{green}\text
 {conservative}} 
-\rightarrow {\color{yellow}\text{normal}} \rightarrow {\color{red}\text{mayhem}}$
+\rightarrow {\color{yellow}\text{normal}} \rightarrow {\color{red}\text{mayhem}}
+\rightarrow {\color{magenta}\text{ultra-mayhem}}$
 
 > [!TIP] 
 > **All modes are fully adjustable and tunable thru script or agent setup.**
@@ -56,7 +58,7 @@ Run
 
 - `--repo OWNER/REPO` (required): Example, `hackingmaterials/matminer`.
 - `--mode`: A preset list of options and scripts that can be set easily, refined
-  later. Values are `conservative`, `normal`, and `mayhem`.
+  later. Values are `conservative`, `normal`, `mayhem`, and `ultra-mayhem`.
 - `--maintainer`: Maintainers the bot tags when it escalates. The first is the
   default; repeat the option to list more.
 - `--preferences FILE`: Reuse the options saved in a `MY_PREFERENCES.md` (see
@@ -131,112 +133,93 @@ says, is set in the `md` file. Change the mode and settings later in
 
 # What it can do
 
-Defaults per mode. Adjust in `mergatron.conf`.
-
-## On its own
-
-| | $\color{green}\text{conservative}$ | $\color{yellow}\text{normal}$ | $\color{red}\text{mayhem}$ |
-|---|:---:|:---:|:---:|
-| PR: review, label, escalate | ✅ | ✅ | ✅ |
-| PR: merge (docs) | ❌ | ✅ | ✅ |
-| PR: merge (dependency upgrades) | ❌ | ✅ | ✅ |
-| PR: merge (small, tested) | ❌ | ✅ | ✅ |
-| PR: merge (anything passing CI + review) | ❌ | ❌ | ✅ |
-| PR: merge (outside contributors) | ❌ | ✅ | ✅ |
-| PR: retry own fixes until CI passes (up to 3 times) | ❌ | ✅ | ✅ |
-| PR: merge (own fixes) | ❌ | ❌ | ✅ |
-| PR: merge (`pyproject.toml`) | ❌ | ✅ | ✅ |
-| PR: merge (`.github/`, not workflows) | ❌ | ❌ | ✅ |
-| Issue: close (by merging own fix) | ❌ | ❌ | ✅ |
-| Issue: open (weekly scan of the repo, up to 3) | ❌ | ❌ | ✅ |
-
-## Annoyance factor
-
-When the bot acts on PRs without being asked. Pick any with
-`--annoyance`, e.g. `--annoyance cron,open`, or `all`, or `none`. The same
-in every mode.
-
-| | Default |
-|---|:---:|
-| `cron`: sweep open PRs on a schedule | ✅ |
-| `open`: review a PR as soon as it opens | ❌ |
-| `push`: review a PR again on each push to it | ❌ |
-| `revisit`: go back to PRs it touched last | ❌ |
-
-> [!WARNING]
-> On public repos, GitHub blocks runs on push or new PR until an Actions policy allows them.
-
-### `open` and `push` on public repos
-
-GitHub blocks the trigger they use (`pull_request_target`) on public
-repositories. Until you allow it, opening or pushing to a PR starts a run
-that fails at startup. `cron`, `revisit`, and `@claude` still work.
-
-To allow it: Settings → Actions → Policies, add an event policy that allows
-`pull_request_target`. [GitHub's docs](https://gh.io/securely-using-pull_request_target).
-
-Private repositories don't need this.
-
 ## Commands
 
 Write access only. The command is the word right after the comment's first
 `@claude`. Each command runs exactly one action, and the bot does nothing
-by itself that a command can't also start:
+by itself that a command can't also start. Indented rows (↳) are the
+command's options, set in `mergatron.conf`. Schedulable says whether, and
+how, it also runs without anyone asking.
 
-| Command | Also runs by itself when |
-|---|---|
-| `@claude sweep` | the schedule comes (`cron`) |
-| `@claude review` | a PR opens or gets commits (`open`, `push`); CI passes on the bot's PR |
-| `@claude fix` | CI fails on the bot's PR (up to `autofix_retries`) |
-| `@claude scan` | the scan schedule comes |
-| `@claude <question>` | never |
+| Name | Action | Schedulable |
+|---|---|---|
+| `@claude sweep` | Go through open PRs: comment, label, escalate, or merge | ✅ on the `cron` line in `workflows/mergatron.yml` |
+| ↳ `max_prs_per_run` | Most PRs one sweep acts on (5) | ✅ via `@claude sweep` |
+| ↳ `revisit` | Also go back to PRs where the bot commented last and nothing happened since | ✅ via `@claude sweep` |
+| `@claude review` | Do the same for one PR | ✅ via `@claude sweep`, which reviews every PR; on its own when CI passes on the bot's own fix PR, and with the two options below |
+| ↳ `review_on_open` | Review each PR as it opens or leaves draft | ✅ on PR open (ultra-mayhem default) ⚠️ |
+| ↳ `review_on_push` | Review a PR again on each push to it | ✅ on each push (ultra-mayhem default) ⚠️ |
+| `@claude fix <request>` | Commit a fix to a PR, or open a PR that fixes an issue | ✅ only to retry a PR that `@claude fix` opened, when its CI fails |
+| ↳ `autofix_prs`, `autofix_issues` | Allow fixes on PRs, on issues | ❌ settings only |
+| ↳ `autofix_retries` | Retry its own fix PR when CI fails, up to N times (3) | ✅ on CI failing on the bot's PR |
+| ↳ `merge_own_fixes` | Open fix PRs ready for review, and let the bot merge them | ✅ via `@claude sweep` (the merge) |
+| `@claude scan <focus>` | Read the repo and open issues for real problems | ✅ on the `cron` line in `workflows/mergatron_scan.yml` (weekly) |
+| ↳ `scan`, `scan_max_issues` | Turn the scan on; most issues per scan (3) | ✅ via the scan schedule |
+| `@claude <question>` | Answer in one comment, and do nothing else | ❌ |
+| ↳ `mentions` | Allow `sweep`, `review`, and questions by comment | ❌ setting only |
 
-### `@claude <question>`
+> [!IMPORTANT]
+> **`review_on_open` and `review_on_push` must be enabled in GitHub.** They
+> use the `pull_request_target` trigger, which GitHub blocks on public
+> repositories. Until you allow it, each PR open or push starts a run that
+> fails at startup. In the repo: Settings → Actions → Policies → new policy.
+> Set it to active (not Evaluate), target `.github/workflows/mergatron.yml`,
+> and under Restrict events allow `pull_request_target`. Private
+> repositories don't need this.
 
-Answers only: no labels, reviews, or merges.
+## By mode
 
-| | $\color{green}\text{conservative}$ | $\color{yellow}\text{normal}$ | $\color{red}\text{mayhem}$ |
-|---|:---:|:---:|:---:|
-| PR: answer | ✅ | ✅ | ✅ |
-| Issue: answer, investigate | ✅ | ✅ | ✅ |
+Every row, by mode, and how it runs. Defaults; adjust in `mergatron.conf`.
 
-### `@claude review`
+| | How it runs | $\color{green}\text{conservative}$ | $\color{yellow}\text{normal}$ | $\color{red}\text{mayhem}$ | $\color{magenta}\text{ultra-mayhem}$ |
+|---|---|:---:|:---:|:---:|:---:|
+| **Sweep and review** | | | | | |
+| PR: review, comment, label, escalate | `@claude sweep` (schedule), `@claude review` | ✅ | ✅ | ✅ | ✅ |
+| PR: review as it opens (`review_on_open`) ⚠️ | PR opens or leaves draft | ❌ | ❌ | ❌ | ✅ |
+| PR: review on each push (`review_on_push`) ⚠️ | push to the PR | ❌ | ❌ | ❌ | ✅ |
+| PR: review own fix when CI passes | CI passes on the bot's PR | ❌ | ✅ | ✅ | ✅ |
+| PR: revisit PRs it commented on last (`revisit`) | `@claude sweep` (schedule) | ❌ | ❌ | ❌ | ❌ |
+| PR: merge (docs) | `@claude sweep`, `@claude review` | ❌ | ✅ | ✅ | ✅ |
+| PR: merge (dependency upgrades) | `@claude sweep`, `@claude review` | ❌ | ✅ | ✅ | ✅ |
+| PR: merge (small, tested) | `@claude sweep`, `@claude review` | ❌ | ✅ | ✅ | ✅ |
+| PR: merge (anything passing CI + review) | `@claude sweep`, `@claude review` | ❌ | ❌ | ✅ | ✅ |
+| PR: merge (outside contributors) | `@claude sweep`, `@claude review` | ❌ | ✅ | ✅ | ✅ |
+| PR: merge (own fixes, `merge_own_fixes`) | `@claude sweep`, `@claude review` | ❌ | ❌ | ✅ | ✅ |
+| PR: merge (`pyproject.toml`) | `@claude sweep`, `@claude review` | ❌ | ✅ | ✅ | ✅ |
+| PR: merge (`.github/`, not workflows) | `@claude sweep`, `@claude review` | ❌ | ❌ | ✅ | ✅ |
+| Issue: close (by merging own fix) | `@claude sweep`, `@claude review` | ❌ | ❌ | ✅ | ✅ |
+| **Fix** | | | | | |
+| PR: commit (same repo, `autofix_prs`) | `@claude fix` | ❌ | ✅ | ✅ | ✅ |
+| Issue: open fix PR (`autofix_issues`) | `@claude fix` | ❌ | draft | ready | ready |
+| PR: retry own fixes until CI passes (`autofix_retries`, 3) | CI fails on the bot's PR | ❌ | ✅ | ✅ | ✅ |
+| **Scan** | | | | | |
+| Issue: open (up to 3, `scan`) | `@claude scan`, weekly schedule | ❌ | ❌ | ✅ | ✅ |
+| **Answer** | | | | | |
+| PR: answer | `@claude <question>` | ✅ | ✅ | ✅ | ✅ |
+| Issue: answer, investigate | `@claude <question>` | ✅ | ✅ | ✅ | ✅ |
+| **Never** | | | | | |
+| PR: commit (fork) | never (workflow) | ❌ | ❌ | ❌ | ❌ |
+| PR: commit (default branch) | never (script) | ❌ | ❌ | ❌ | ❌ |
+| PR: merge (failing CI) | never (script) | ❌ | ❌ | ❌ | ❌ |
+| PR: merge (protected files) | never (script) | ❌ | ❌ | ❌ | ❌ |
+| PR: approve | never (rules) | ❌ | ❌ | ❌ | ❌ |
+| PR: close | never (rules) | ❌ | ❌ | ❌ | ❌ |
+| Fix: add dependencies | never (rules) | ❌ | ❌ | ❌ | ❌ |
+| Run code or tests | never (workflow) | ❌ | ❌ | ❌ | ❌ |
+| Obey non-maintainers | never (workflow) | ❌ | ❌ | ❌ | ❌ |
 
-| | $\color{green}\text{conservative}$ | $\color{yellow}\text{normal}$ | $\color{red}\text{mayhem}$ |
-|---|:---:|:---:|:---:|
-| PR: review now, as a sweep would | ✅ | ✅ | ✅ |
+⚠️ Needs `pull_request_target` allowed on public repos; see above.
 
-### `@claude fix <request>`
+## Gates
 
-| | $\color{green}\text{conservative}$ | $\color{yellow}\text{normal}$ | $\color{red}\text{mayhem}$ |
-|---|:---:|:---:|:---:|
-| PR: commit (same repo) | ❌ | ✅ | ✅ |
-| PR: commit (fork) | ❌ | ❌ | ❌ |
-| Issue: open fix PR | ❌ | draft | ready |
+The bot changes nothing directly. Each kind of write goes through one
+script, which checks it against `mergatron.conf` and refuses, saying why,
+if any check fails. The bot's tool list allows only these scripts.
 
-### `@claude sweep`
-
-| | $\color{green}\text{conservative}$ | $\color{yellow}\text{normal}$ | $\color{red}\text{mayhem}$ |
-|---|:---:|:---:|:---:|
-| PRs: sweep now | ✅ | ✅ | ✅ |
-
-### `@claude scan <focus>`
-
-| | $\color{green}\text{conservative}$ | $\color{yellow}\text{normal}$ | $\color{red}\text{mayhem}$ |
-|---|:---:|:---:|:---:|
-| Repo: scan now, open issues | ❌ | ❌ | ✅ |
-
-## Never
-
-| | Enforced by |
-|---|---|
-| PR: merge (failing CI) | script |
-| PR: merge (protected files) | script |
-| PR: commit (default branch) | script |
-| PR: approve | rules |
-| PR: close | rules |
-| Fix: add dependencies | rules |
-| Run code or tests | workflow |
-| Obey non-maintainers | workflow |
-
-
+| Gate | Used by | Lets the bot | Refuses when |
+|---|---|---|---|
+| `mergatron_guard.sh` | sweep, review | merge a PR | conservative mode; PR not open, a draft, not on the default branch, conflicting, or changes requested; a `review requested` or `do not merge` label; the bot's own fix, unless `merge_own_fixes = yes`; its kind (docs, deps, tested, untested) not in `merge`; over `max_changed_lines`; touches a `protected` file; CI not run or not green |
+| `mergatron_autofix_publish.sh` | fix | commit to a PR, or open a fix PR for an issue | conservative mode, or `autofix_prs`/`autofix_issues` off; PR from a fork, on the default branch, or changed while it worked; renames, mode changes, symlinks, binaries, or leftover conflict markers; touches a `protected` file or one outside `autofix_paths`; over `autofix_max_files` or `autofix_max_changed_lines`; a code fix for an issue with no test change |
+| `mergatron_comment.sh` | sweep, review, answer | comment | over `max_comment_words` outside a `<details>` section |
+| `mergatron_label.sh` | sweep, review | escalate (label `review requested` and request a reviewer), or add or remove `not ready to merge` | any other label or reviewer change |
+| `mergatron_issue.sh` | scan | open an issue labeled `found by bot` | `scan = off`; already `scan_max_issues` this run; an issue with the same title exists; over `max_comment_words` |

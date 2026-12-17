@@ -19,7 +19,8 @@
 # Options (defaults in brackets):
 #   --preferences FILE      start from the options saved in a
 #                           MY_PREFERENCES.md; options given here win
-#   --mode MODE             conservative, normal, or mayhem [conservative]
+#   --mode MODE             conservative, normal, mayhem, or ultra-mayhem
+#                           [conservative]
 #   --maintainer @HANDLE    who the bot escalates to; repeat to list other
 #                           maintainers [you, from gh]
 #   --cron WHEN             how often the bot sweeps open PRs: weekdays,
@@ -27,18 +28,15 @@
 #                           in UTC [weekdays, 9am Pacific]
 #   --max-prs N             PRs each sweep may act on [5]
 #   --mentions on|off       maintainers can tag "@claude" on issues and PRs [on]
-#   --annoyance LIST        the annoyance factor: when the bot acts on PRs
-#                           without being asked. Any of these, separated by
-#                           commas, or all, or none [cron]:
-#                             cron     on the --cron schedule (the sweep)
-#                             open     when a PR opens or leaves draft
-#                             push     each time commits are pushed to a PR
-#                             revisit  on a sweep, also PRs where the bot was
-#                                      the last to comment
+#   --revisit on|off        a sweep also goes back to PRs where the bot was
+#                           the last to comment [off]
+#   --review-on-open on|off review each PR when it opens or leaves draft [on
+#                           in ultra-mayhem, else off]
+#   --review-on-push on|off review a PR again on each push to it [on in
+#                           ultra-mayhem, else off]
 #                           On a public repository, GitHub blocks the trigger
-#                           that open and push need until an Actions policy
-#                           allows it. "--cron never" takes cron out.
-#   --no-autofix            no "@claude fix" in normal or mayhem mode
+#                           these two need until an Actions policy allows it.
+#   --no-autofix            no "@claude fix" in normal or a mayhem mode
 #   --autofix-retries N     when CI fails on the bot's own issue-fix PR, fix
 #                           it again up to N times, then hand it to a person;
 #                           0 = never [3]
@@ -47,12 +45,12 @@
 #                           in the repo besides mergatron's, found with gh]
 #   --scan on|off           the scan bot reads the repo on a schedule and
 #                           opens issues for real problems it finds [on in
-#                           mayhem, else off]
+#                           mayhem and ultra-mayhem, else off]
 #   --scan-cron WHEN        how often it scans, as --cron [weekly]
 #   --max-issues N          issues each scan may open [3]
 #   --edit-github yes|no    the bots may merge and commit changes to .github/,
 #                           except workflows and their own files [yes in
-#                           mayhem, else no]
+#                           mayhem and ultra-mayhem, else no]
 #   --pip-tools             add the weekly pip-tools dependency upgrade workflow
 #   --allow-no-ci           let the bot merge on its own review if the repo
 #                           has no CI at all (ignored once it has any CI)
@@ -65,6 +63,8 @@
 #                 PRs. Never merges its own work.
 #   mayhem        Also merges anything that passes CI and its review, its
 #                 own fixes included, and scans the repo for issues.
+#   ultra-mayhem  Mayhem, and also reviews each PR as it opens and on each
+#                 push.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -107,7 +107,9 @@ read_prefs() {
       cron) cron="$value" ;;
       max-prs) max_prs="$value" ;;
       mentions) mentions="$value" ;;
-      annoyance) annoyance="$value" ;;
+      revisit) revisit="$value" ;;
+      review-on-open) review_on_open="$value" ;;
+      review-on-push) review_on_push="$value" ;;
       autofix)
         [[ "$value" =~ ^(on|off)$ ]] || die "$file: autofix must be on or off"
         autofix="$value" ;;
@@ -181,7 +183,9 @@ mode=conservative
 cron=weekdays
 max_prs=5
 mentions=on
-annoyance=""
+revisit=off
+review_on_open=""
+review_on_push=""
 autofix=on
 retries=3
 ci_workflows=()
@@ -221,7 +225,9 @@ while [[ $# -gt 0 ]]; do
     --cron) need "$@"; cron="$2"; shift 2 ;;
     --max-prs) need "$@"; max_prs="$2"; shift 2 ;;
     --mentions) need "$@"; mentions="$2"; shift 2 ;;
-    --annoyance) need "$@"; annoyance="$2"; shift 2 ;;
+    --revisit) need "$@"; revisit="$2"; shift 2 ;;
+    --review-on-open) need "$@"; review_on_open="$2"; shift 2 ;;
+    --review-on-push) need "$@"; review_on_push="$2"; shift 2 ;;
     --no-autofix) autofix=off; shift ;;
     --autofix-retries) need "$@"; retries="$2"; shift 2 ;;
     --ci-workflow)
@@ -245,7 +251,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 # Check them.
-[[ "$mode" =~ ^(conservative|normal|mayhem)$ ]] || die "--mode must be conservative, normal, or mayhem"
+[[ "$mode" =~ ^(conservative|normal|mayhem|ultra-mayhem)$ ]] || die "--mode must be conservative, normal, mayhem, or ultra-mayhem"
 [[ "$max_prs" =~ ^[1-9][0-9]*$ ]] || die "--max-prs must be a whole number above 0"
 [[ "$mentions" =~ ^(on|off)$ ]] || die "--mentions must be on or off"
 # Print the cron expression for $2 (weekdays, daily, ...), or nothing for
@@ -277,28 +283,23 @@ when_for() {
   esac
 }
 cron_expr=$(cron_for --cron "$cron")
-# The annoyance factor: which of cron, open, push, and revisit are on, in
-# that order. Unset means cron. "--cron never" takes cron out, and without
-# cron there is no schedule.
-[[ -n "$annoyance" ]] || annoyance=cron
-[[ "$annoyance" != all ]] || annoyance=cron,open,push,revisit
-for a in ${annoyance//,/ }; do
-  [[ "$a" =~ ^(cron|open|push|revisit|none)$ ]] ||
-    die "--annoyance must list any of cron, open, push, revisit (or all, or none); got '$a'"
+[[ "$revisit" =~ ^(on|off)$ ]] || die "--revisit must be on or off"
+# Reviews on open and push are off by default, even in mayhem; ultra-mayhem
+# turns them on. Saved only if given, so a new mode sets them.
+review_on_open_asked="$review_on_open"
+review_on_push_asked="$review_on_push"
+for k in review_on_open review_on_push; do
+  if [[ -z "${!k}" ]]; then
+    printf -v "$k" off
+    [[ "$mode" != ultra-mayhem ]] || printf -v "$k" on
+  fi
 done
-# True if $1 is in the list as given.
-annoys() { [[ " ${annoyance//,/ } " == *" $1 "* ]]; }
-annoy=()
-for a in cron open push revisit; do
-  if annoys "$a" && [[ "$a" != cron || -n "$cron_expr" ]]; then annoy+=("$a"); fi
-done
-annoyance=none
-if [[ ${#annoy[@]} -gt 0 ]]; then annoyance=$(IFS=,; echo "${annoy[*]}"); fi
-annoys cron || cron_expr=""
+[[ "$review_on_open" =~ ^(on|off)$ ]] || die "--review-on-open must be on or off"
+[[ "$review_on_push" =~ ^(on|off)$ ]] || die "--review-on-push must be on or off"
 scan_asked="$scan"
 if [[ -z "$scan" ]]; then
   scan=off
-  [[ "$mode" != mayhem ]] || scan=on
+  [[ ! "$mode" =~ mayhem$ ]] || scan=on
 fi
 [[ "$scan" =~ ^(on|off)$ ]] || die "--scan must be on or off"
 [[ "$max_issues" =~ ^[1-9][0-9]*$ ]] || die "--max-issues must be a whole number above 0"
@@ -314,7 +315,7 @@ retries_asked="$retries"
 edit_github_asked="$edit_github"
 if [[ -z "$edit_github" ]]; then
   edit_github=no
-  [[ "$mode" != mayhem ]] || edit_github=yes
+  [[ ! "$mode" =~ mayhem$ ]] || edit_github=yes
 fi
 [[ "$mode" != conservative ]] || edit_github=no
 i=0
@@ -422,7 +423,9 @@ conf=mergatron.conf
 set_line "$conf" "mode = " "mode = $mode"
 set_line "$conf" "max_prs_per_run = " "max_prs_per_run = $max_prs"
 set_line "$conf" "mentions = " "mentions = $mentions"
-set_line "$conf" "annoyance = " "annoyance = $annoyance"
+set_line "$conf" "revisit = " "revisit = $revisit"
+set_line "$conf" "review_on_open = " "review_on_open = $review_on_open"
+set_line "$conf" "review_on_push = " "review_on_push = $review_on_push"
 set_line "$conf" "allow_no_ci = " "allow_no_ci = $allow_no_ci"
 if [[ "$mode" != conservative && "$autofix" == off ]]; then set_line "$conf" "# autofix = off" "autofix = off"; fi
 set_line "$conf" "autofix_retries = " "autofix_retries = $retries"
@@ -436,9 +439,9 @@ if [[ "$scan" == on ]]; then
     set_line workflows/mergatron_scan.yml "    - cron: " "    - cron: \"$scan_cron_expr\""
   fi
 fi
-# In mayhem, or when the bot may open PRs, it may edit pyproject.toml.
+# In a mayhem mode, or when the bot may open PRs, it may edit pyproject.toml.
 # (Conservative already turned autofix off above.)
-if [[ "$mode" == mayhem || "$autofix" == on ]]; then drop_line "$conf" "protected = pyproject.toml"; fi
+if [[ "$mode" =~ mayhem$ || "$autofix" == on ]]; then drop_line "$conf" "protected = pyproject.toml"; fi
 # The bots may change .github/, except its workflows and their own files.
 if [[ "$edit_github" == yes ]]; then drop_line "$conf" "protected = .github/*"; fi
 
@@ -449,13 +452,13 @@ if [[ -z "$cron_expr" ]]; then
 else
   set_line "$wf" "    - cron: " "    - cron: \"$cron_expr\""
 fi
-# PRs start the workflow only for the events open and push need. With
-# neither, they don't start it at all.
-if annoys open && annoys push; then
+# PRs start the workflow only for the events review_on_open and
+# review_on_push need. With both off, they don't start it at all.
+if [[ "$review_on_open" == on && "$review_on_push" == on ]]; then
   :
-elif annoys open; then
+elif [[ "$review_on_open" == on ]]; then
   set_line "$wf" "    types: [opened, " "    types: [opened, ready_for_review]"
-elif annoys push; then
+elif [[ "$review_on_push" == on ]]; then
   set_line "$wf" "    types: [opened, " "    types: [synchronize]"
 else
   drop_block "$wf" "  # A PR opens or leaves draft" "    types: [opened, "
@@ -516,7 +519,9 @@ options="$options"$'\n'"autofix-retries = $retries_asked"
 for w in ${ci_asked[@]+"${ci_asked[@]}"}; do options="$options"$'\n'"ci-workflow = $w"; done
 if [[ -n "$scan_asked" ]]; then options="$options"$'\n'"scan = $scan_asked"; fi
 options="$options"$'\n'"scan-cron = $scan_cron"$'\n'"max-issues = $max_issues"
-options="$options"$'\n'"annoyance = $annoyance"
+options="$options"$'\n'"revisit = $revisit"
+if [[ -n "$review_on_open_asked" ]]; then options="$options"$'\n'"review-on-open = $review_on_open_asked"; fi
+if [[ -n "$review_on_push_asked" ]]; then options="$options"$'\n'"review-on-push = $review_on_push_asked"; fi
 if [[ -n "$edit_github_asked" ]]; then options="$options"$'\n'"edit-github = $edit_github_asked"; fi
 file_list=""
 for f in "${files[@]}"; do file_list="$file_list${file_list:+$'\n'}- \`$f\`"; done
@@ -590,19 +595,6 @@ step() {
 }
 
 when=$(when_for "$cron")
-annoys cron || when=$(when_for never)
-# The annoyance factor, in words.
-annoy_words=""
-for a in ${annoy[@]+"${annoy[@]}"}; do
-  case "$a" in
-    cron) w="on the schedule" ;;
-    open) w="when a PR opens" ;;
-    push) w="on each push to a PR" ;;
-    revisit) w="again on PRs it touched last" ;;
-  esac
-  annoy_words+="${annoy_words:+, }$w"
-done
-[[ -n "$annoy_words" ]] || annoy_words="none: only when tagged or run by hand"
 url="https://github.com/$repo"
 
 section "Files"
@@ -614,7 +606,9 @@ field "Mode" "$mode"
 field "Sweeps open PRs" "$when"
 field "PRs per sweep" "up to $max_prs"
 field '"@claude" mentions' "$mentions"
-field "Annoyance factor" "$annoy_words"
+field "Revisit PRs it acted on last" "$revisit"
+field "Review PRs when they open" "$review_on_open"
+field "Review PRs on each push" "$review_on_push"
 if [[ "$mode" != conservative ]]; then
   field '"@claude fix"' "$autofix"
   if [[ "$autofix" == on ]]; then
@@ -638,18 +632,19 @@ if [[ ${#maintainers[@]} -gt 1 ]]; then field "Other maintainers" "$others"; fi
 
 section "Modes"
 cat <<'EOF'
-  |                                                       | conservative | normal       | mayhem     |
-  |-------------------------------------------------------|--------------|--------------|------------|
-  | Review PRs: comment, label, escalate                  | yes          | yes          | yes        |
-  | Merge docs, dependency upgrades, small tested changes | no           | yes          | yes        |
-  | Merge anything that passes CI and review              | no           | no           | yes        |
-  | "@claude fix" on an issue opens a PR                  | no           | yes, a draft | yes, ready |
-  | "@claude fix" on a PR commits to it                   | no           | yes          | yes        |
-  | Retry its own fix PRs until CI passes (up to 3 times) | no           | yes          | yes        |
-  | Merge its own fixes                                   | no           | no           | yes        |
-  | Scan the repo weekly, open issues for problems found  | no           | no           | yes        |
-  | Always escalate security, cost, protected files,      | yes          | yes          | yes        |
-  | domain risk areas                                     |              |              |            |
+  |                                                       | conservative | normal       | mayhem     | ultra-mayhem |
+  |-------------------------------------------------------|--------------|--------------|------------|--------------|
+  | Review PRs: comment, label, escalate                  | yes          | yes          | yes        | yes          |
+  | Review each PR when it opens and on each push         | no           | no           | no         | yes          |
+  | Merge docs, dependency upgrades, small tested changes | no           | yes          | yes        | yes          |
+  | Merge anything that passes CI and review              | no           | no           | yes        | yes          |
+  | "@claude fix" on an issue opens a PR                  | no           | yes, a draft | yes, ready | yes, ready   |
+  | "@claude fix" on a PR commits to it                   | no           | yes          | yes        | yes          |
+  | Retry its own fix PRs until CI passes (up to 3 times) | no           | yes          | yes        | yes          |
+  | Merge its own fixes                                   | no           | no           | yes        | yes          |
+  | Scan the repo weekly, open issues for problems found  | no           | no           | yes        | yes          |
+  | Always escalate security, cost, protected files,      | yes          | yes          | yes        | yes          |
+  | domain risk areas                                     |              |              |            |              |
 EOF
 printf '\n  These files use %s%s%s mode.\n\n' "$bold" "$mode" "$reset"
 printf '  %sYou can adjust any of this later:%s the mode and other settings are\n' "$bold" "$reset"
@@ -670,8 +665,8 @@ if [[ "$pip_tools" == true ]]; then
   step "For CI on the dependency PRs: add a personal access token as a PAT secret:" \
     "https://github.com/settings/personal-access-tokens/new" "then $url/settings/secrets/actions/new"
 fi
-if annoys open || annoys push; then
-  step "If $repo is public, allow the pull_request_target trigger, which GitHub blocks on public repositories by default. Under Settings, Actions, Policies, add an event policy that allows it. Until then, opening or pushing to a PR starts nothing; sweeps and mentions still work:" \
+if [[ "$review_on_open" == on || "$review_on_push" == on ]]; then
+  step "Reviews on PR open or push need the pull_request_target trigger, which GitHub blocks on public repositories. If $repo is public, allow it: under Settings, Actions, Policies, add an active policy that targets .github/workflows/mergatron.yml and, under Restrict events, allows pull_request_target. Until then, each PR open or push starts a run that fails at startup; sweeps and commands still work:" \
     "$url/settings/actions" "https://gh.io/securely-using-pull_request_target"
 fi
 step "Turn off \"Allow GitHub Actions to create and approve pull requests\":" \

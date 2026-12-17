@@ -29,7 +29,9 @@ load_conf() {
   # The triage workflow.
   max_prs_per_run=5
   mentions=on
-  annoyance=""
+  revisit=off
+  review_on_open=""
+  review_on_push=""
   max_comment_words=120
   # Merging (mergatron_guard.sh).
   merge_kinds=()
@@ -66,7 +68,9 @@ load_conf() {
       mode) mode="$value" ;;
       max_prs_per_run) max_prs_per_run="$value" ;;
       mentions) mentions="$value" ;;
-      annoyance) annoyance="$value" ;;
+      revisit) revisit="$value" ;;
+      review_on_open) review_on_open="$value" ;;
+      review_on_push) review_on_push="$value" ;;
       max_comment_words) max_comment_words="$value" ;;
       merge) merge_kinds+=("$value") ;;
       allow_no_ci) allow_no_ci="$value" ;;
@@ -96,11 +100,11 @@ load_conf() {
 
   # A missing mode means the safest one.
   [[ -n "$mode" ]] || mode=conservative
-  [[ "$mode" =~ ^(conservative|normal|mayhem)$ ]] || fail "bad mode '$mode' in $conf"
+  [[ "$mode" =~ ^(conservative|normal|mayhem|ultra-mayhem)$ ]] || fail "bad mode '$mode' in $conf"
   if [[ ${#merge_kinds[@]} -eq 0 ]]; then
     case "$mode" in
       normal) merge_kinds=(docs deps tested) ;;
-      mayhem) merge_kinds=(docs deps tested reviewed) ;;
+      mayhem | ultra-mayhem) merge_kinds=(docs deps tested reviewed) ;;
     esac
   fi
   if [[ -z "$autofix" ]]; then
@@ -112,32 +116,27 @@ load_conf() {
   [[ -n "$autofix_issues" ]] || autofix_issues="$autofix"
   if [[ -z "$merge_own_fixes" ]]; then
     merge_own_fixes=no
-    [[ "$mode" != mayhem ]] || merge_own_fixes=yes
+    [[ ! "$mode" =~ mayhem$ ]] || merge_own_fixes=yes
   fi
   # Conservative never commits or merges, whatever the file says.
   if [[ "$mode" == conservative ]]; then
     autofix=off autofix_prs=off autofix_issues=off merge_own_fixes=no
   fi
-  # A missing annoyance line means the scheduled sweep alone.
-  [[ -n "$annoyance" ]] || annoyance=cron
-  local a
-  for a in ${annoyance//,/ }; do
-    [[ "$a" =~ ^(cron|open|push|revisit|none)$ ]] || fail "bad annoyance '$a' in $conf"
+  # Ultra-mayhem is mayhem that also reviews PRs as they open and change.
+  local k
+  for k in review_on_open review_on_push; do
+    if [[ -z "${!k}" ]]; then
+      printf -v "$k" off
+      [[ "$mode" != ultra-mayhem ]] || printf -v "$k" on
+    fi
+  done
+  for k in revisit review_on_open review_on_push; do
+    [[ "${!k}" =~ ^(on|off)$ ]] || fail "bad $k '${!k}' in $conf"
   done
   # Retries need issue fixes: the bot only retries its own autofix/issue-* PRs.
   [[ -n "$autofix_retries" ]] || autofix_retries=3
   [[ "$autofix_issues" == on ]] || autofix_retries=0
   return 0
-}
-
-# True if $1 (cron, open, push, or revisit) is in the annoyance setting:
-# the bot acts on PRs that way without being asked.
-annoys() {
-  local a
-  for a in ${annoyance//,/ }; do
-    [[ "$a" != "$1" ]] || return 0
-  done
-  return 1
 }
 
 # Every action the bots take, and the one command that runs it. A
@@ -146,10 +145,11 @@ annoys() {
 # No action is only automatic, and no command is only free-form.
 #
 #   command           action              workflow            automatic trigger
-#   @claude sweep     claude_sweep        mergatron.yml       the schedule (annoyance cron)
+#   @claude sweep     claude_sweep        mergatron.yml       the schedule (its cron line)
 #   @claude review    claude_review_pr    mergatron.yml       a PR opens or gets commits
-#                                                             (open, push); CI passes on
-#                                                             a bot PR
+#                                                             (review_on_open,
+#                                                             review_on_push); CI passes
+#                                                             on a bot PR
 #   @claude fix       claude_fix_issue    mergatron_autofix   CI fails on a bot PR, which
 #                                                             counts as its issue
 #     on an issue, or on the bot's own autofix/issue-<n> PR for it

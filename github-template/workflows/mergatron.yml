@@ -6,8 +6,8 @@ on:
   #   "0 16 * * *"    every day
   #   "0 16 * * 1"    Mondays
   #   "0 */6 * * *"   every 6 hours
-  # The sweep runs only if annoyance in mergatron.conf has cron; setup.sh
-  # deletes the schedule block when it doesn't.
+  # setup.sh deletes the schedule block for "--cron never"; then the bot
+  # sweeps only when asked.
   # How many PRs each sweep may act on is max_prs_per_run in mergatron.conf.
   schedule:
     - cron: "0 16 * * 1-5"
@@ -26,14 +26,14 @@ on:
   # command (see mergatron_lib.sh) and starts its action.
   issue_comment:
     types: [created]
-  # A PR opens or leaves draft (open, in annoyance in mergatron.conf), or
-  # gets new commits (push): review it now (claude_review_pr), not at the
+  # A PR opens or leaves draft (review_on_open in mergatron.conf), or gets
+  # new commits (review_on_push): review it now (claude_review_pr), not at the
   # next sweep. This
   # starts only the on_pr job below, which holds no secrets. That job
   # starts this workflow again for that PR alone. pull_request_target runs
   # from the default branch, also for PRs from forks; PR code is never
   # checked out or run. setup.sh lists the types for open and push here, or
-  # deletes this block and that job when annoyance has neither.
+  # deletes this block and that job when both are off.
   pull_request_target:
     types: [opened, ready_for_review, synchronize]
   # CI finished on one of the bot's
@@ -88,11 +88,11 @@ jobs:
         run: |
           source .github/mergatron_lib.sh
           load_conf .github/mergatron.conf
-          # New commits are "push" in annoyance; opening or leaving draft is "open".
-          what=open
-          [[ "$ACTION" != synchronize ]] || what=push
-          if ! annoys "$what"; then
-            echo "annoyance in mergatron.conf has no '$what'; nothing to do for this PR now."
+          # New commits are review_on_push; opening or leaving draft is review_on_open.
+          setting=review_on_open
+          [[ "$ACTION" != synchronize ]] || setting=review_on_push
+          if [[ "${!setting}" != on ]]; then
+            echo "$setting is off in mergatron.conf; nothing to do for this PR now."
             exit 0
           fi
           perm=$(gh api "repos/$REPO/collaborators/$PR_AUTHOR/permission" --jq .permission 2>/dev/null || echo none)
@@ -221,8 +221,8 @@ jobs:
         with:
           fetch-depth: 0
 
-      # Reads the settings and picks the action. A schedule run sweeps only
-      # if annoyance has cron. A run for one PR reviews it if it is open. A
+      # Reads the settings and picks the action. A schedule run sweeps. A run
+      # for one PR reviews it if it is open. A
       # CI run on the bot's own PR reviews it only once every check on the
       # PR has passed, the PR is still at the commit CI tested, and retries
       # are on. A comment got here only as claude_answer, from a maintainer.
@@ -240,17 +240,10 @@ jobs:
           [[ "$max_prs_per_run" =~ ^[1-9][0-9]*$ ]] || fail "bad max_prs_per_run '$max_prs_per_run'"
           [[ "$max_comment_words" =~ ^[1-9][0-9]*$ ]] || fail "bad max_comment_words '$max_comment_words'"
           echo "max_prs=$max_prs_per_run" >>"$GITHUB_OUTPUT"
-          revisit=off
-          ! annoys revisit || revisit=on
           echo "revisit=$revisit" >>"$GITHUB_OUTPUT"
           run=true
           case "${{ github.event_name }}" in
-            schedule)
-              action=claude_sweep
-              if ! annoys cron; then
-                echo "annoyance in mergatron.conf has no 'cron'; not sweeping."
-                run=false
-              fi ;;
+            schedule) action=claude_sweep ;;
             issue_comment) action=claude_answer ;;
             workflow_run)
               action=claude_review_pr
