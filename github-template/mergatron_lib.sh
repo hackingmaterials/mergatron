@@ -140,6 +140,69 @@ annoys() {
   return 1
 }
 
+# Every action the bots take, and the one command that runs it. A
+# maintainer's command and an automatic trigger for the same action run the
+# same thing: the same workflow, with the same inputs and the same prompt.
+# No action is only automatic, and no command is only free-form.
+#
+#   command           action              workflow            automatic trigger
+#   @claude sweep     claude_sweep        mergatron.yml       the schedule (annoyance cron)
+#   @claude review    claude_review_pr    mergatron.yml       a PR opens or gets commits
+#                                                             (open, push); CI passes on
+#                                                             a bot PR
+#   @claude fix       claude_fix_issue    mergatron_autofix   CI fails on a bot PR, which
+#                                                             counts as its issue
+#     on an issue, or on the bot's own autofix/issue-<n> PR for it
+#                     claude_fix_pr       mergatron_autofix   none
+#     on any other PR from a branch in this repository
+#                     claude_fix_pr_fork  mergatron_autofix   none
+#     on a PR from a fork: says the bot can't commit there, and stops
+#   @claude scan      claude_scan         mergatron_scan      the scan schedule
+#   @claude ask, or   claude_answer       mergatron.yml       none
+#   any other text
+#
+# tests/command_table.sh checks that each workflow trigger maps to a row.
+mergatron_commands=(sweep review fix scan ask)
+
+# Print the command in the comment $1: the word right after its first
+# "@claude", in lower case, if that word is in mergatron_commands and ends
+# at a space, a colon, or the end. Otherwise print "ask": the comment is a
+# question. Print nothing if the comment doesn't mention @claude.
+comment_command() {
+  local lower rest word c
+  lower=$(tr '[:upper:]' '[:lower:]' <<<"$1")
+  [[ "$lower" == *@claude* ]] || return 0
+  rest="${lower#*@claude}"
+  if [[ "$rest" =~ ^[[:space:]]+([a-z]+)([[:space:]:]|$) ]]; then
+    word="${BASH_REMATCH[1]}"
+    for c in "${mergatron_commands[@]}"; do
+      if [[ "$c" == "$word" ]]; then
+        echo "$c"
+        return 0
+      fi
+    done
+  fi
+  echo ask
+}
+
+# Print what follows the command word in the comment $1, as written,
+# without surrounding spaces or a leading colon: e.g. "the parsers" for
+# "@claude scan: the parsers". Nothing if the comment doesn't mention @claude.
+command_text() {
+  local lower pre rest word
+  lower=$(tr '[:upper:]' '[:lower:]' <<<"$1")
+  [[ "$lower" == *@claude* ]] || return 0
+  pre="${lower%%@claude*}"
+  rest="${1:${#pre}+7}"
+  rest="${rest#"${rest%%[![:space:]]*}"}"
+  word="${rest%%[[:space:]:]*}"
+  rest="${rest:${#word}}"
+  rest="${rest#:}"
+  rest="${rest#"${rest%%[![:space:]]*}"}"
+  rest="${rest%"${rest##*[![:space:]]}"}"
+  echo "$rest"
+}
+
 # Read a PR's JSON (with statusCheckRollup) on stdin and print the state of
 # its checks: none, pending, failed (a check failed and none are still
 # running), passed (all green), or other (e.g. cancelled, or waiting for
