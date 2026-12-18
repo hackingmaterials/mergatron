@@ -29,7 +29,15 @@ Every setting can be changed afterwards in `mergatron.conf`.
 
 Most actions applicable to a given mode can be cron-scheduled. `@claude fix` runs on a schedule only in <span class="m-u">ultra-mayhem</span>.
 
-Most actions applicable to a given mode can be cron-scheduled.
+## Commands
+
+There are several commands that mergatron will read from a comment on a PR or issue by anyone with write access. Some can run on schedules as well, with parameters that are defined in `mergatron.conf` and the workflows' `cron` lines (see [Reference](reference.md#commands)), should your mode support it. The most important are:
+
+- **Question**: `@claude <question>` on any issue or PR to get an answer
+- **Review**: `@claude review` on any PR to get a code review
+- **Fix**: `@claude fix` on any issue to open a PR to fix it, or on a PR to commit a fix to it
+- **Sweep**: `@claude sweep` to apply reviews to a tranche (e.g., 5) of existing PRs.
+- **Scan**: `@claude scan` to scan the repo for problems claude finds, opening issues.
 
 ## How it works
 
