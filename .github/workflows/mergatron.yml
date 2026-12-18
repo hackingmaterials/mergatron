@@ -10,7 +10,7 @@ on:
   # sweeps only when asked.
   # How many PRs each sweep may act on is max_prs_per_run in mergatron.conf.
   schedule:
-    - cron: "0 16 * * 2"
+    - cron: "0 16 * * *"
   # Run by hand from the Actions tab, or by the jobs below. Each action is
   # one command (see mergatron_lib.sh): with no PR this is claude_sweep
   # ("@claude sweep"), with a PR claude_review_pr ("@claude review").
@@ -32,7 +32,7 @@ on:
   # the repo's CI workflows here, by name, or deletes this block when
   # autofix_retries is 0.
   workflow_run:
-    workflows: ["ci"]
+    workflows: ["ci", "docs", "self-deploy"]
     types: [completed]
     branches: ["autofix/issue-*"]
 

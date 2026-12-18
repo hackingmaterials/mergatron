@@ -39,7 +39,7 @@ on:
   # that PR). setup.sh lists the repo's CI workflows
   # here, by name, or deletes this block when autofix_retries is 0.
   workflow_run:
-    workflows: ["ci"]
+    workflows: ["ci", "docs", "self-deploy"]
     types: [completed]
     branches: ["autofix/issue-*"]
 
