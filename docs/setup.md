@@ -20,7 +20,7 @@ It asks you to choose a mode: <span class="m-c">conservative</span>, <span class
 
 - A preset mode asks only who maintains the repo, when to sweep, and, in
   modes that scan, when to scan and any guidance for the scan. Each default
-  names its mode, e.g. "(mayhem default: weekdays at 9am Pacific)". It then
+  names its mode, e.g. "(<span class="m-m">mayhem</span> default: weekdays at 9am Pacific)". It then
   shows the saved choices and asks whether to change any.
 - Custom asks every question.
 
@@ -33,7 +33,7 @@ It asks you to choose a mode: <span class="m-c">conservative</span>, <span class
 | Option | Meaning |
 |---|---|
 | `--repo OWNER/REPO` | Required. The target repository. |
-| `--mode` | `conservative`, `normal`, `mayhem`, or `ultra-mayhem`. |
+| `--mode` | <span class="m-c">conservative</span>, <span class="m-n">normal</span>, <span class="m-m">mayhem</span>, or <span class="m-u">ultra-mayhem</span>. |
 | `--maintainer @handle` | Who the bot escalates to. Repeat for more; the first is the default contact. |
 | `--cron`, `--scan-cron`, `--deps-cron` | When the sweep, the scan, and the pip-tools upgrade PR run: `weekdays`, `daily`, `weekly`, `6h`, `never`, or a cron expression in UTC such as `"30 3 * * 2"`. |
 | `--scan-guidance "TEXT"` | Guidance for the scan, e.g. `"only report security problems"`. |
@@ -61,7 +61,7 @@ so an update can make them again.
 To choose a model, add `--model <id>` to `claude_args` in the bot's
 workflow.
 
-**`review_on_open` and `review_on_push`** (on by default in ultra-mayhem)
+**`review_on_open` and `review_on_push`** (on by default in <span class="m-u">ultra-mayhem</span>)
 use the `pull_request_target` trigger, which <span class="important">GitHub blocks on public
 repositories</span>. Until it is allowed, each PR open or push starts a run that
 fails at startup. To allow it: Settings → Actions → Policies → new policy;

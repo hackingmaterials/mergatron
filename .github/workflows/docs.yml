@@ -27,6 +27,9 @@ jobs:
           python-version: "3.12"
       - run: pip install zensical==0.1.7
       - run: zensical build --clean
+      # Pages caches files for 10 minutes; a new URL per commit makes each
+      # deploy load the new stylesheet at once.
+      - run: find site -name '*.html' -exec sed -i "s|stylesheets/extra.css\"|stylesheets/extra.css?v=${GITHUB_SHA::8}\"|g" {} +
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
