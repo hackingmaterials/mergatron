@@ -2,7 +2,7 @@
 # Pages by .github/workflows/docs.yml. Preview locally with
 # "zensical serve" from this directory.
 [project]
-site_url = "https://hackingmaterials.github.io/mergatron/"
+site_url = "https://hackingmaterials.lbl.gov/mergatron/"
 site_name = "mergatron"
 site_description = "Configurable automated code maintenance with claude[bot] and Claude Code."
 repo_url = "https://github.com/hackingmaterials/mergatron"

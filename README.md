@@ -14,4 +14,4 @@ all fully tunable.
 > [!CAUTION]
 > Use ultra-mayhem only on private repos.
 
-**📖 Docs: [hackingmaterials.github.io/mergatron](https://hackingmaterials.github.io/mergatron/)**
+**📖 Docs: [hackingmaterials.lbl.gov/mergatron](https://hackingmaterials.lbl.gov/mergatron/)**

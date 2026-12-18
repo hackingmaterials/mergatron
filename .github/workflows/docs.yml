@@ -1,5 +1,5 @@
 # Build the docs website (docs/, zensical.toml) with Zensical and publish
-# it to GitHub Pages: https://hackingmaterials.github.io/mergatron/
+# it to GitHub Pages: https://hackingmaterials.lbl.gov/mergatron/
 name: docs
 
 on:
