@@ -137,26 +137,27 @@ says, is set in the `md` file. Change the mode and settings later in
 
 Write access only. The command is the word right after the comment's first
 `@claude`. Each command runs exactly one action, and the bot does nothing
-by itself that a command can't also start. Indented rows (↳) are the
-command's options, set in `mergatron.conf`. Schedulable says whether, and
+by itself that a command can't also start. Each command's options, set in
+`mergatron.conf`, are in the rows under it. Schedulable says whether, and
 how, it also runs without anyone asking.
 
-| Name | Action | Schedulable |
-|---|---|---|
-| `@claude sweep` | Go through open PRs: comment, label, escalate, or merge | ✅ on the `cron` line in `workflows/mergatron.yml` |
-| ↳ `max_prs_per_run` | Most PRs one sweep acts on (5) | ✅ via `@claude sweep` |
-| ↳ `revisit` | Also go back to PRs where the bot commented last and nothing happened since | ✅ via `@claude sweep` |
-| `@claude review` | Do the same for one PR | ✅ via `@claude sweep`, which reviews every PR; on its own when CI passes on the bot's own fix PR, and with the two options below |
-| ↳ `review_on_open` | Review each PR as it opens or leaves draft | ✅ on PR open (ultra-mayhem default) ⚠️ |
-| ↳ `review_on_push` | Review a PR again on each push to it | ✅ on each push (ultra-mayhem default) ⚠️ |
-| `@claude fix <request>` | Commit a fix to a PR, or open a PR that fixes an issue | ✅ only to retry a PR that `@claude fix` opened, when its CI fails |
-| ↳ `autofix_prs`, `autofix_issues` | Allow fixes on PRs, on issues | ❌ settings only |
-| ↳ `autofix_retries` | Retry its own fix PR when CI fails, up to N times (3) | ✅ on CI failing on the bot's PR |
-| ↳ `merge_own_fixes` | Open fix PRs ready for review, and let the bot merge them | ✅ via `@claude sweep` (the merge) |
-| `@claude scan <focus>` | Read the repo and open issues for real problems | ✅ on the `cron` line in `workflows/mergatron_scan.yml` (weekly) |
-| ↳ `scan`, `scan_max_issues` | Turn the scan on; most issues per scan (3) | ✅ via the scan schedule |
-| `@claude <question>` | Answer in one comment, and do nothing else | ❌ |
-| ↳ `mentions` | Allow `sweep`, `review`, and questions by comment | ❌ setting only |
+<table>
+<tr><th>Name</th><th>Option</th><th>Action</th><th>Schedulable</th></tr>
+<tr><td rowspan="3"><code>@claude sweep</code></td><td></td><td>Go through open PRs: comment, label, escalate, or merge</td><td>✅ on the <code>cron</code> line in <code>workflows/mergatron.yml</code></td></tr>
+<tr><td><code>max_prs_per_run</code></td><td>Most PRs one sweep acts on (5)</td><td>✅ via <code>@claude sweep</code></td></tr>
+<tr><td><code>revisit</code></td><td>Also go back to PRs where the bot commented last and nothing happened since</td><td>✅ via <code>@claude sweep</code></td></tr>
+<tr><td rowspan="3"><code>@claude review</code></td><td></td><td>Do the same for one PR</td><td>✅ via <code>@claude sweep</code>, which reviews every PR; on its own when CI passes on the bot's own fix PR, and with its two options</td></tr>
+<tr><td><code>review_on_open</code></td><td>Review each PR as it opens or leaves draft</td><td>✅ on PR open (ultra-mayhem default) ⚠️</td></tr>
+<tr><td><code>review_on_push</code></td><td>Review a PR again on each push to it</td><td>✅ on each push (ultra-mayhem default) ⚠️</td></tr>
+<tr><td rowspan="4"><code>@claude fix &lt;request&gt;</code></td><td></td><td>Commit a fix to a PR, or open a PR that fixes an issue</td><td>✅ only to retry a PR that <code>@claude fix</code> opened, when its CI fails</td></tr>
+<tr><td><code>autofix_prs</code>, <code>autofix_issues</code></td><td>Allow fixes on PRs, on issues</td><td>❌ settings only</td></tr>
+<tr><td><code>autofix_retries</code></td><td>Retry its own fix PR when CI fails, up to N times (3)</td><td>✅ on CI failing on the bot's PR</td></tr>
+<tr><td><code>merge_own_fixes</code></td><td>Open fix PRs ready for review, and let the bot merge them</td><td>✅ via <code>@claude sweep</code> (the merge)</td></tr>
+<tr><td rowspan="2"><code>@claude scan &lt;focus&gt;</code></td><td></td><td>Read the repo and open issues for real problems</td><td>✅ on the <code>cron</code> line in <code>workflows/mergatron_scan.yml</code> (weekly)</td></tr>
+<tr><td><code>scan</code>, <code>scan_max_issues</code></td><td>Turn the scan on; most issues per scan (3)</td><td>✅ via the scan schedule</td></tr>
+<tr><td rowspan="2"><code>@claude &lt;question&gt;</code></td><td></td><td>Answer in one comment, and do nothing else</td><td>❌</td></tr>
+<tr><td><code>mentions</code></td><td>Allow <code>sweep</code>, <code>review</code>, and questions by comment</td><td>❌ setting only</td></tr>
+</table>
 
 > [!IMPORTANT]
 > **`review_on_open` and `review_on_push` must be enabled in GitHub.** They
