@@ -294,6 +294,16 @@ jobs:
             grep -qixF "$label" <<<"$existing" || gh label create "$label" -R "$REPO"
           done
 
+      # Lock the gate scripts, rules, and settings: root-owned and read-only,
+      # so nothing Claude runs can overwrite them (issue #41). Claude runs as
+      # the runner user, which can't write or delete root-owned files in a
+      # read-only folder.
+      - name: Lock the gate
+        if: steps.settings.outputs.run == 'true'
+        run: |
+          sudo chown -R root:root .github
+          sudo chmod -R a-w .github
+
       - uses: anthropics/claude-code-action@v1
         if: steps.settings.outputs.run == 'true'
         with:
@@ -343,8 +353,10 @@ jobs:
           # The bot's only ways to write are the
           # three scripts on the list: mergatron_comment.sh (comments), mergatron_label.sh
           # (labels and reviewers), and mergatron_guard.sh (merges; not in conservative mode).
+          # Reads of the process environment (/proc) and the runner's temp
+          # folder, where the action keeps tokens, are denied (issue #35).
           claude_args: >-
             --permission-mode default
             --max-turns 150
             --allowedTools "Read,Grep,Glob,Bash(gh pr list:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr checks:*),Bash(gh run view:*),Bash(.github/mergatron_label.sh:*),Bash(gh issue list:*),Bash(gh issue view:*),Bash(.github/mergatron_comment.sh:*),Bash(git log:*),Bash(git blame:*),Bash(.github/mergatron_guard.sh:*)"
-            --disallowedTools "Edit,Write,MultiEdit,NotebookEdit"
+            --disallowedTools "Edit,Write,MultiEdit,NotebookEdit,Read(//proc/**),Read(//sys/**),Read(/${{ runner.temp }}/**)"

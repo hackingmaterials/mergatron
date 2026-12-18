@@ -203,10 +203,29 @@ command_text() {
   echo "$rest"
 }
 
+# Stop if the text in $1 looks like it holds a secret (issue #35): an API
+# key or token by its shape, or the value of a secret this run holds, as
+# is or base64-encoded. The scripts that publish text call this, so a bot
+# steered by text it read still can't post a key. Never prints the secret.
+refuse_secrets() {
+  local text="$1" name value
+  if grep -qE 'sk-ant-[A-Za-z0-9_-]{8,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}' <<<"$text"; then
+    fail "the text looks like it holds a secret (an API key or token), so it was not published. Remove it and try again."
+  fi
+  for name in ANTHROPIC_API_KEY CLAUDE_CODE_OAUTH_TOKEN GH_TOKEN GITHUB_TOKEN ACTIONS_ID_TOKEN_REQUEST_TOKEN ACTIONS_RUNTIME_TOKEN; do
+    value="${!name:-}"
+    [[ ${#value} -ge 12 ]] || continue
+    if [[ "$text" == *"$value"* || "$text" == *"$(printf %s "$value" | base64 | tr -d '\n')"* ]]; then
+      fail "the text holds the value of $name, so it was not published."
+    fi
+  done
+}
+
 # Read a PR's JSON (with statusCheckRollup) on stdin and print the state of
 # its checks: none, pending, failed (a check failed and none are still
-# running), passed (all green), or other (e.g. cancelled, or waiting for
-# approval). Green means what mergatron_guard.sh accepts.
+# running), passed (all green, and at least one succeeded), or other (e.g.
+# cancelled, waiting for approval, or all skipped or neutral). Green means
+# what mergatron_guard.sh accepts.
 ci_state() {
   jq -r '[.statusCheckRollup[]?
       | (((.conclusion // "") | if . == "" then null else . end) // .status // .state // "")
@@ -214,7 +233,7 @@ ci_state() {
     | if ($r | length) == 0 then "none"
       elif any($r[]; IN("QUEUED", "IN_PROGRESS", "PENDING", "EXPECTED", "WAITING", "REQUESTED")) then "pending"
       elif any($r[]; IN("FAILURE", "TIMED_OUT", "STARTUP_FAILURE", "ERROR")) then "failed"
-      elif all($r[]; IN("SUCCESS", "NEUTRAL", "SKIPPED")) then "passed"
+      elif all($r[]; IN("SUCCESS", "NEUTRAL", "SKIPPED")) and any($r[]; . == "SUCCESS") then "passed"
       else "other" end'
 }
 

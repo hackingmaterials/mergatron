@@ -56,6 +56,16 @@ jobs:
             echo "run=false" >>"$GITHUB_OUTPUT"
           fi
 
+      # Lock the gate scripts, rules, and settings: root-owned and read-only,
+      # so nothing Claude runs can overwrite them (issue #41). Claude runs as
+      # the runner user, which can't write or delete root-owned files in a
+      # read-only folder.
+      - name: Lock the gate
+        if: steps.settings.outputs.run == 'true'
+        run: |
+          sudo chown -R root:root .github
+          sudo chmod -R a-w .github
+
       - uses: anthropics/claude-code-action@v1
         if: steps.settings.outputs.run == 'true'
         with:
@@ -75,8 +85,10 @@ jobs:
                says, or drop the issue.
             4. Finish with the summary table the rules describe.
           # Keep the allow list strict: the action's default auto mode can approve other tools.
+          # Reads of the process environment (/proc) and the runner's temp
+          # folder, where the action keeps tokens, are denied (issue #35).
           claude_args: >-
             --permission-mode default
             --max-turns 150
             --allowedTools "Read,Grep,Glob,Bash(gh issue list:*),Bash(gh issue view:*),Bash(gh pr list:*),Bash(gh pr view:*),Bash(git log:*),Bash(git blame:*),Bash(git show:*),Bash(.github/mergatron_issue.sh:*)"
-            --disallowedTools "Edit,Write,MultiEdit,NotebookEdit"
+            --disallowedTools "Edit,Write,MultiEdit,NotebookEdit,Read(//proc/**),Read(//sys/**),Read(/${{ runner.temp }}/**)"

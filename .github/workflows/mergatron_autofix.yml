@@ -249,6 +249,18 @@ jobs:
           fi
           out go true
 
+      # Lock the gate scripts, rules, and settings: root-owned and read-only,
+      # so nothing Claude runs can overwrite them (issue #41). Claude runs as
+      # the runner user, which can't write or delete root-owned files in a
+      # read-only folder. The autofix bot edits the checkout, so only the
+      # gate folder and the trusted copy are locked.
+      - name: Lock the gate
+        if: steps.gate.outputs.go == 'true'
+        run: |
+          locked=("$RUNNER_TEMP/gate" .mergatron-trusted)
+          sudo chown -R root:root "${locked[@]}"
+          sudo chmod -R a-w "${locked[@]}"
+
       - name: Run Claude
         if: steps.gate.outputs.go == 'true'
         uses: anthropics/claude-code-action@v1
@@ -279,10 +291,13 @@ jobs:
                once, with no arguments, even if you changed nothing. It checks your change,
                commits it, and posts the result.
           # Keep the allow list strict: the action's default auto mode can approve other tools.
+          # Reads of the process environment (/proc) and the runner's temp
+          # folder, where the action keeps tokens, are denied (issue #35).
           claude_args: >-
             --permission-mode default
             --max-turns 60
             --allowedTools "Read,Grep,Glob,Edit,Write,MultiEdit,Bash(gh issue view:*),Bash(gh pr list:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr checks:*),Bash(gh run view:*),Bash(git diff:*),Bash(git status:*),Bash(git log:*),Bash(git blame:*),Bash(git rm:*),Bash(${{ runner.temp }}/gate/mergatron_autofix_publish.sh)"
+            --disallowedTools "Read(//proc/**),Read(//sys/**),Read(/${{ runner.temp }}/**),Edit(/${{ runner.temp }}/**),Write(/${{ runner.temp }}/**)"
 
       # If Claude never got to the gate, say so where it was asked for. After
       # an automatic retry, also hand the PR to a person.
@@ -293,7 +308,7 @@ jobs:
           NUMBER: ${{ steps.target.outputs.post_to || env.NUMBER }}
           RETRY: ${{ steps.gate.outputs.retry }}
         run: |
-          [[ ! -f "$RUNNER_TEMP/gate/ran" ]] || exit 0
+          [[ ! -f "$RUNNER_TEMP/mergatron-work/ran" ]] || exit 0
           [[ "$NUMBER" =~ ^[0-9]+$ ]] || exit 0
           step=$(gh run view "${{ github.run_id }}" -R "${{ github.repository }}" --json jobs \
             --jq '[.jobs[] | select(.name == "fix") | .steps[] | select(.conclusion == "failure") | .name][0] // "Run Claude"')

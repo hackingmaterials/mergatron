@@ -32,6 +32,7 @@ check_state "$red,{\"state\":\"PENDING\"}" pending
 check_state "$red,$ok" failed
 check_state '{"state":"ERROR"}' failed
 check_state '{"status":"COMPLETED","conclusion":"CANCELLED"}' other
+check_state '{"status":"COMPLETED","conclusion":"SKIPPED"},{"status":"COMPLETED","conclusion":"NEUTRAL"}' other
 
 # marker_value: the last hidden mergatron line wins.
 body=$'Fix.\n\nFixes #5\n\n<!-- mergatron: requester=old retries=1 -->\n<!-- mergatron: requester=some-one retries=2 -->'
