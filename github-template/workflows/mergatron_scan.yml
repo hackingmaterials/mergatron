@@ -84,11 +84,14 @@ jobs:
                `.github/mergatron_issue.sh "<title>" "<body>"`. If it refuses one, fix what it
                says, or drop the issue.
             4. Finish with the summary table the rules describe.
+            Run git only as `.github/mergatron_git.sh <log|blame|show> <args>`.
           # Keep the allow list strict: the action's default auto mode can approve other tools.
           # Reads of the process environment (/proc) and the runner's temp
           # folder, where the action keeps tokens, are denied (issue #35).
+          # Git only through mergatron_git.sh, which refuses --output and
+          # turns off config that runs commands (issue #50).
           claude_args: >-
             --permission-mode default
             --max-turns 150
-            --allowedTools "Read,Grep,Glob,Bash(gh issue list:*),Bash(gh issue view:*),Bash(gh pr list:*),Bash(gh pr view:*),Bash(git log:*),Bash(git blame:*),Bash(git show:*),Bash(.github/mergatron_issue.sh:*)"
+            --allowedTools "Read,Grep,Glob,Bash(gh issue list:*),Bash(gh issue view:*),Bash(gh pr list:*),Bash(gh pr view:*),Bash(.github/mergatron_git.sh:*),Bash(.github/mergatron_issue.sh:*)"
             --disallowedTools "Edit,Write,MultiEdit,NotebookEdit,Read(//proc/**),Read(//sys/**),Read(/${{ runner.temp }}/**)"

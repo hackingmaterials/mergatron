@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# Defenses against text that steers a bot (issues #35 and #41):
+# Defenses against text that steers a bot (issues #35, #41, and #50):
 # - the gate scripts, rules, and settings are locked (root-owned,
 #   read-only) before each Claude step, and the publish script writes only
 #   outside its locked folder;
 # - Claude can't read the process environment or the runner's temp folder;
-# - every script that publishes text refuses text that holds a secret.
+# - every script that publishes text refuses text that holds a secret;
+# - the bots run git only through mergatron_git.sh, and the autofix bot
+#   can't edit git's config (tests/git_config_isolation.sh runs them).
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 tmp=$(mktemp -d)
@@ -46,6 +48,18 @@ for wf in mergatron.yml mergatron_scan.yml mergatron_autofix.yml; do
   for rule in 'Read(//proc/**)' 'Read(//sys/**)' 'Read(/${{ runner.temp }}/**)'; do
     grep -E '^ +--disallowedTools ' "$t/$wf" | grep -qF -- "$rule" || bad "$wf doesn't deny $rule"
   done
+done
+
+# Git only through mergatron_git.sh, never git itself, and the autofix bot
+# can't edit git's or gh's config (issue #50).
+for wf in mergatron.yml mergatron_scan.yml mergatron_autofix.yml; do
+  allowed=$(grep -E '^ +--allowedTools ' "$t/$wf")
+  if grep -qF 'Bash(git ' <<<"$allowed"; then bad "$wf lets Claude run git itself"; fi
+  grep -qF 'mergatron_git.sh:*)' <<<"$allowed" || bad "$wf doesn't allow mergatron_git.sh"
+done
+grep -qF '.mergatron-trusted/.github/mergatron_git.sh' $t/mergatron_autofix.yml || bad "the autofix gate has no mergatron_git.sh"
+for rule in 'Edit(./.git/**)' 'Write(./.git/**)' 'Edit(~/.gitconfig)' 'Write(~/.gitconfig)' 'Edit(~/.config/**)' 'Write(~/.config/**)'; do
+  grep -E '^ +--disallowedTools ' "$t/mergatron_autofix.yml" | grep -qF -- "$rule" || bad "mergatron_autofix.yml doesn't deny $rule"
 done
 
 # refuse_secrets, through the comment and issue gates. "gh" is a stub that
