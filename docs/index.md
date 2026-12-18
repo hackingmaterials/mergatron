@@ -22,10 +22,10 @@ Every setting can be changed afterwards in `mergatron.conf`.
 
 | Mode | What the bot does |
 |---|---|
-| <span class="m-c">conservative</span> | Reviews PRs: comments, labels, escalates to maintainers. Never merges or commits. |
-| <span class="m-n">normal</span> | Also merges docs, dependency upgrades, and small tested changes. `@claude fix` commits to PRs and opens draft fix PRs for issues. |
-| <span class="m-m">mayhem</span> | Also merges anything that passes CI and review, including its own fixes. Scans the repo weekly and opens issues. |
-| <span class="m-u">ultra-mayhem</span> | Also reviews every PR on open and on each push, revisits PRs it acted on last, merges packaging, build, and license changes, and may add dependencies in fixes. <span class="important">Private repositories only:</span> on a public repository anyone can open a PR and put text in front of the bot. |
+| <span class="m-c">conservative</span> | Do code review: comment, label, escalate. Never merges or commits. |
+| <span class="m-n">normal</span> | Automerge easy PRs: docs, dependency upgrades, small tested changes. `@claude fix` commits fixes on request. |
+| <span class="m-m">mayhem</span> | Automerge anything that passes review and CI, including its own fixes. Scans for problems on a schedule and opens issues. |
+| <span class="m-u">ultra-mayhem</span> | Reviews every PR on open and on each push, revisits PRs it acted on last, merges packaging, build, and license changes, adds dependencies in fixes. <span class="important">Private repositories only.</span> |
 
 ## How it works
 
