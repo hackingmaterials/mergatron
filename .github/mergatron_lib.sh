@@ -29,7 +29,7 @@ load_conf() {
   # The triage workflow.
   max_prs_per_run=5
   mentions=on
-  revisit=off
+  revisit=""
   review_on_open=""
   review_on_push=""
   max_comment_words=120
@@ -122,9 +122,10 @@ load_conf() {
   if [[ "$mode" == conservative ]]; then
     autofix=off autofix_prs=off autofix_issues=off merge_own_fixes=no
   fi
-  # Ultra-mayhem is mayhem that also reviews PRs as they open and change.
+  # Ultra-mayhem is mayhem that also reviews PRs as they open and change,
+  # and revisits PRs it acted on last.
   local k
-  for k in review_on_open review_on_push; do
+  for k in revisit review_on_open review_on_push; do
     if [[ -z "${!k}" ]]; then
       printf -v "$k" off
       [[ "$mode" != ultra-mayhem ]] || printf -v "$k" on

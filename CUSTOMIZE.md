@@ -168,7 +168,12 @@ under it, word for word. Do this even if they already named a mode.
 > | Retry its own fix PRs until CI passes (up to 3 times), then hand them to a maintainer | no | yes | yes | yes |
 > | Merge its own fixes | no | no | yes | yes |
 > | Scan the repo weekly and open issues for problems it finds | no | no | yes | yes |
+> | Revisit PRs where its own comment is the latest | no | no | no | yes |
+> | Merge packaging, build, and license files (`setup.py`, `Dockerfile*`, `LICENSE*`, ...) | no | no | no | yes |
+> | Add dependencies when a fix needs them | no | no | no | yes |
 > | Always escalate security and cost risks, protected files, domain risk areas | yes | yes | yes | yes |
+>
+> **Use ultra-mayhem only on private repositories.**
 >
 > **You can adjust any of this later.** Switch modes by editing the `mode`
 > line in `.github/mergatron.conf`. Change single behaviors with the other
@@ -179,9 +184,10 @@ under it, word for word. Do this even if they already named a mode.
 > mode always wins: it stops every merge and commit.
 
 If the person named a mode, say which column applies and carry on.
-Otherwise ask which mode they want. Always offer all four, conservative,
-normal, mayhem, and ultra-mayhem, and mark one as recommended. If you ask
-with a multiple-choice tool, give exactly those four options. Recommend one this
+Otherwise ask which mode they want. Offer conservative, normal, and mayhem, plus ultra-mayhem on a private
+repository, and mark one as recommended. If you ask
+with a multiple-choice tool, give exactly those four options (three on a
+public repository). Recommend one this
 way:
 - **Recommend conservative** if any of these hold:
   - merging deploys or publishes with no further human step;
@@ -190,10 +196,13 @@ way:
   - CI doesn't run tests on PRs, or the default branch's CI is red;
   - no human has merged anything in 12 months.
 - **Otherwise recommend normal.**
-- **Mayhem** and **ultra-mayhem** are always available. Offer them like the
-  others. Ultra-mayhem is mayhem that also reviews each PR as it opens and
-  on each push; say that on a public repository this needs the GitHub
-  setting under "Acting unasked" below.
+- **Mayhem** is always available. Offer it like the others.
+- **Ultra-mayhem** turns on everything the bot can do. Offer it only if
+  the repository is private (check with `gh repo view OWNER/REPO --json
+  visibility`). On a public repository don't offer it; if the person asks
+  for it anyway, say it is for private repositories only, because anyone
+  can open a PR there and put text in front of the bot, and ask them to
+  confirm before using it.
 
 Then ask this, word for word (with the chosen mode), as yes or no, with yes
 as the default:
@@ -257,7 +266,7 @@ this list and ask which ones they want:
 >   skips those PRs until someone else does something.
 
 The default is the schedule only, in every mode but ultra-mayhem, whose
-default adds "opens" and "push". With none, Claude acts only when a
+default adds "opens", "push", and "touched last". With none, Claude acts only when a
 maintainer tags it or runs the workflow by hand. When you ask, also say:
 - Each review is a Claude run. With "opens" or "push", anyone who can open
   a PR starts one; someone without write access who has more than 3 open
@@ -275,8 +284,8 @@ maintainer tags it or runs the workflow by hand. When you ask, also say:
 Pass the answer to `setup.sh` as one option per choice: without the
 schedule, `--cron never`; with "opens", `--review-on-open on`; with "push",
 `--review-on-push on`; with "touched last", `--revisit on`. In ultra-mayhem,
-pass `--review-on-open off` or `--review-on-push off` for the ones they
-don't pick. The others are off by default.
+pass `--review-on-open off`, `--review-on-push off`, or `--revisit off` for
+the ones they don't pick. The others are off by default.
 
 Merging a PR after Claude commits to it (4) follows the answer to 3.
 If the mode is conservative and any of 1-6 is yes, switch to normal and
@@ -296,15 +305,21 @@ the bot then never acts on PRs by itself and ignores mentions
 
 | Setting | Choices | Default | `setup.sh` option |
 |---|---|---|---|
-| How often the bot sweeps open PRs | Weekdays, daily, weekly, or every 6 hours | Weekdays at 9am Pacific | `--cron weekdays\|daily\|weekly\|6h` |
+| How often the bot sweeps open PRs | Weekdays, daily, weekly, every 6 hours, or a custom time | Weekdays at 9am Pacific | `--cron weekdays\|daily\|weekly\|6h\|"<cron>"` |
 | How many PRs each sweep may act on | Any whole number | 5; 10 for repos with dozens of open PRs; 3 if dormant | `--max-prs N` |
+
+For a custom time, ask when in plain words ("Tuesdays at 2pm Eastern"),
+turn it into a 5-field cron expression in UTC, say the expression and what
+it means back to the person, and pass it quoted. GitHub may start
+scheduled runs late, and skips them in repositories with no activity for
+60 days.
 
 If 7 is yes, also ask about these two, one per message, whatever the
 answer to 0:
 
 | Setting | Choices | Default | `setup.sh` option |
 |---|---|---|---|
-| How often the bot scans the repo for issues | Weekly, daily, weekdays, or never (only when run by hand) | Weekly, Mondays at 9am Pacific | `--scan-cron weekly\|daily\|weekdays\|never` |
+| How often the bot scans the repo for issues | Weekly, daily, weekdays, every 6 hours, a custom time, or never (only when run by hand) | Weekly, Mondays at 9am Pacific | `--scan-cron weekly\|daily\|weekdays\|6h\|"<cron>"\|never` |
 | How many issues each scan may open | Any whole number above 0 | 3 | `--max-issues N` |
 
 Then ask this, word for word, as yes or no, with no as the default:
@@ -432,7 +447,7 @@ In this directory:
   --cron WHEN --revisit on|off --review-on-open on|off \
   --review-on-push on|off --max-prs N --mentions on|off \
   --autofix-retries N \
-  --edit-github yes|no --scan on|off --scan-cron WHEN --max-issues N
+  --edit-github yes|no --scan on|off --scan-cron WHEN --max-issues N --deps-cron WHEN
 ```
 
 Add these as needed:
@@ -533,7 +548,7 @@ In `output/REPO/.github/mergatron.conf`:
 
   | Bot | Setting |
   |---|---|
-  | pip-tools (`--pip-tools`) | Keep the defaults. Match the Python versions in `upgrade-dependencies.yml` to CI. |
+  | pip-tools (`--pip-tools`) | Keep the defaults. Match the Python versions in `upgrade-dependencies.yml` to CI. Ask how often it should open the upgrade PR, offering weekly (Mondays at 8:00 UTC, the default), daily, weekdays, a custom time, or never (only when run by hand), and pass it as `--deps-cron`. |
   | Dependabot | `deps_branch = dependabot/*`, plus the lock files it edits. |
   | Renovate | `deps_branch = renovate/*`, plus the lock files it edits. |
   | None | Delete both lines. |

@@ -103,7 +103,7 @@ tr -s ' \n' ' ' <CUSTOMIZE.md | grep -qF "Always check the repo's own copy, even
   fail "CUSTOMIZE.md doesn't say to always check the repo's copy"
 grep -q '^## Update from saved preferences' CUSTOMIZE.md || fail "CUSTOMIZE.md has no update section"
 grep -q 'never delete `output/REPO/`' CUSTOMIZE.md || fail "CUSTOMIZE.md doesn't say to leave output/ to setup.sh"
-grep -q 'update the mergatron files for' README.md || fail "README.md doesn't give the update prompt"
+grep -q 'update the mergatron files for' docs/setup.md || fail "docs/setup.md doesn't give the update prompt"
 [[ -f github-template/MY_PREFERENCES.md ]] || fail "no github-template/MY_PREFERENCES.md"
 
 # The guidance also has the agent ask

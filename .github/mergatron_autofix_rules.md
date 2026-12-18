@@ -59,7 +59,9 @@ make CI pass.
   back to undo the rest. Read the PR's review comments and CI results
   (`gh pr checks`, `gh run view --log-failed`) and fix what failed. On
   someone else's PR, an earlier bot commit is part of the PR.
-- **Never:** add or upgrade dependencies, touch `protected` files, change existing
+- **Never:** add or upgrade dependencies (unless `mode` in
+  `.mergatron-trusted/.github/mergatron.conf` is `ultra-mayhem`; then only
+  when the fix needs it, and say so in the summary), touch `protected` files, change existing
   tests' expected values or skip tests (unless asked), or make unrelated
   changes.
 - Finish with `git status` and `git diff`; remove anything you didn't mean
