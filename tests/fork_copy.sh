@@ -3,7 +3,8 @@
 # mergatron_autofix_publish.sh commits to a copy of the PR, autofix/pr-<n>,
 # opens that as a PR that links back, and comments on the original. It
 # continues the copy on a later request, and never copies a fork's changes
-# to protected files. "gh" is a stub that logs its calls; "origin" is a
+# to protected files. Only with fork_copy on: on by default in
+# ultra-mayhem, off elsewhere (load_conf). "gh" is a stub that logs its calls; "origin" is a
 # local bare repository whose refs/pull/7/head is the fork's commit.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -72,7 +73,7 @@ make_case() {
   fi
   mkdir -p "$d/gate"
   cp "$root"/github-template/{mergatron_lib.sh,mergatron_autofix_publish.sh} "$d/gate/"
-  printf 'mode = normal\nprotected = .github/*\n' >"$d/gate/mergatron.conf"
+  printf 'mode = normal\nfork_copy = on\nprotected = .github/*\n' >"$d/gate/mergatron.conf"
   git -C "$d/work" rev-parse HEAD >"$d/gate/base.sha"
 }
 head_of() { git -C "$tmp/$1/origin.git" rev-parse refs/pull/7/head; }
@@ -123,5 +124,30 @@ printf 'y = 3\n' >"$tmp/moved/work/y.py"
 out=$(publish moved 0000000000000000000000000000000000000000)
 [[ "$out" == *"changed while the bot worked"* ]] || bad "moved: got '$out'"
 if copy moved rev-parse -q --verify autofix/pr-7 >/dev/null; then bad "moved: pushed a copy anyway"; fi
+
+# fork_copy off: nothing is copied.
+make_case off plain
+sed -i.bak 's/^fork_copy = on$/fork_copy = off/' "$tmp/off/gate/mergatron.conf"
+printf 'y = 3\n' >"$tmp/off/work/y.py"
+out=$(publish off)
+[[ "$out" == *"fork_copy is off"* ]] || bad "fork_copy off: got '$out'"
+if copy off rev-parse -q --verify autofix/pr-7 >/dev/null; then bad "fork_copy off: pushed a copy anyway"; fi
+
+# load_conf: on by default in ultra-mayhem only; can be set in other modes.
+conf_says() {
+  (
+    source "$root/github-template/mergatron_lib.sh"
+    printf '%b\n' "$1" >"$tmp/c.conf"
+    load_conf "$tmp/c.conf"
+    echo "$fork_copy"
+  )
+}
+[[ $(conf_says 'mode = ultra-mayhem') == on ]] || bad "fork_copy not on by default in ultra-mayhem"
+[[ $(conf_says 'mode = mayhem') == off ]] || bad "fork_copy on by default in mayhem"
+[[ $(conf_says 'mode = normal\nfork_copy = on') == on ]] || bad "fork_copy = on ignored in normal"
+
+# The workflow replies "can't" and stops when fork_copy is off.
+grep -qF '[[ "$ACTION" == claude_fix_pr_fork && "$fork_copy" != on ]]' "$root/github-template/workflows/mergatron_autofix.yml" ||
+  bad "the workflow doesn't check fork_copy"
 
 exit $failed

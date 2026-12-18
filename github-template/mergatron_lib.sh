@@ -31,6 +31,7 @@ load_conf() {
   mentions=on
   revisit=""
   scheduled_fix=""
+  fork_copy=""
   review_on_open=""
   review_on_push=""
   max_comment_words=120
@@ -71,6 +72,7 @@ load_conf() {
       mentions) mentions="$value" ;;
       revisit) revisit="$value" ;;
       scheduled_fix) scheduled_fix="$value" ;;
+      fork_copy) fork_copy="$value" ;;
       review_on_open) review_on_open="$value" ;;
       review_on_push) review_on_push="$value" ;;
       max_comment_words) max_comment_words="$value" ;;
@@ -125,15 +127,16 @@ load_conf() {
     autofix=off autofix_prs=off autofix_issues=off merge_own_fixes=no
   fi
   # Ultra-mayhem is mayhem that also reviews PRs as they open and change,
-  # revisits PRs it acted on last, and fixes labelled issues on a schedule.
+  # revisits PRs it acted on last, fixes labelled issues on a schedule, and
+  # fixes PRs from forks on a copy.
   local k
-  for k in revisit review_on_open review_on_push scheduled_fix; do
+  for k in revisit review_on_open review_on_push scheduled_fix fork_copy; do
     if [[ -z "${!k}" ]]; then
       printf -v "$k" off
       [[ "$mode" != ultra-mayhem ]] || printf -v "$k" on
     fi
   done
-  for k in revisit review_on_open review_on_push scheduled_fix; do
+  for k in revisit review_on_open review_on_push scheduled_fix fork_copy; do
     [[ "${!k}" =~ ^(on|off)$ ]] || fail "bad $k '${!k}' in $conf"
   done
   # Fixing unasked is for ultra-mayhem only, and needs issue fixes.

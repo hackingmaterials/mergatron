@@ -25,8 +25,9 @@ act as `conservative`.
 - **ultra-mayhem:** mayhem, and the workflow also starts you on each PR as
   it opens and on each push (`claude_review_pr`), and sweeps revisit PRs.
   Packaging, build, and license files are no longer protected, and fixes
-  may add dependencies. Everything said here about mayhem applies to it
-  too.
+  may add dependencies. The fix bot also fixes fork PRs on a copy
+  (`fork_copy`) and labelled issues on a schedule (`scheduled_fix`).
+  Everything said here about mayhem applies to it too.
 
 The rest of that file refines the mode, e.g. which kinds of PR may merge.
 `merge_own_fixes = yes` or `no` there overrides whether the bot's own

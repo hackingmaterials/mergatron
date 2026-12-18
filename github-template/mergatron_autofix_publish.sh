@@ -183,6 +183,9 @@ if [[ "$target" == pr ]]; then
   else
     # A fork: work on the bot's copy, autofix/pr-<n>, started from the PR's
     # head. Continue the copy if it exists; else start from the PR itself.
+    # Only with fork_copy on: the copy's CI runs the fork's code with this
+    # repository's secrets.
+    [[ "$fork_copy" == on ]] || fail "the PR is from a fork, and fork_copy is off in mergatron.conf"
     fork=yes
     branch="autofix/pr-$number"
     remote fetch -q origin "+refs/heads/$default:refs/remotes/origin/$default"

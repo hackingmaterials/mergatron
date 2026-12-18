@@ -1,8 +1,9 @@
 # Make a change on request: the "@claude fix" actions in mergatron_lib.sh.
 # A maintainer comments "@claude fix" on an issue (claude_fix_issue: a PR
 # that fixes it) or on a PR (claude_fix_pr: a commit on it; for a PR from a
-# fork, claude_fix_pr_fork: a commit on a copy of it, autofix/pr-<n>, opened
-# as a PR that links back). The command job
+# fork, claude_fix_pr_fork: with fork_copy on, a commit on a copy of it,
+# autofix/pr-<n>, opened as a PR that links back; else a note that the bot
+# can't). The command job
 # in mergatron.yml reads the comment and starts this workflow with the
 # comment's id; this workflow reads the comment itself, and takes who asked
 # and the instructions from it. Or run this by hand.
@@ -212,6 +213,8 @@ jobs:
           REPO: ${{ github.repository }}
           OWNER: ${{ github.repository_owner }}
           KIND: ${{ steps.target.outputs.kind }}
+          ACTION: ${{ steps.target.outputs.action }}
+          POST_TO: ${{ steps.target.outputs.post_to }}
           ISSUE: ${{ steps.target.outputs.issue }}
           PR: ${{ steps.target.outputs.pr }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
@@ -271,6 +274,13 @@ jobs:
             out retry $((tries + 1))
           else
             [[ "$on" == on ]] || fail "mode is $mode and autofix for this $KIND is off, so the bot makes no changes"
+            # A fork's PR: copied only with fork_copy on (ultra-mayhem's
+            # default), since the copy's CI runs its code with this
+            # repository's secrets.
+            if [[ "$ACTION" == claude_fix_pr_fork && "$fork_copy" != on ]]; then
+              gh pr comment "$POST_TO" -R "$REPO" --body "@$requester This PR is from a fork, and the bot commits only to branches in this repository, so it changed nothing. To change it, push to the fork, or ask its author."
+              quiet "claude_fix_pr_fork: fork_copy is off; told @$requester."
+            fi
           fi
           out requester "$requester"
           [[ -z "$ISSUE" ]] || echo "$ISSUE" >"$gate/issue"
