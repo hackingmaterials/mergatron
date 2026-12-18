@@ -172,7 +172,7 @@ jobs:
               fi ;;
             fix)
               if has mergatron_autofix.yml; then
-                run mergatron_autofix.yml -f number="$NUMBER" -f requester="$COMMENTER" -f instructions="$BODY"
+                run mergatron_autofix.yml -f number="$NUMBER" -f comment_id="$COMMENT_ID"
               else
                 note "\`@claude fix\` is off here: mode is $mode, so the bot makes no changes."
               fi ;;
