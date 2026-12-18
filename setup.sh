@@ -41,6 +41,9 @@
 #                           or a maintainer labelled "bot fix" per run,
 #                           unasked [on in ultra-mayhem]
 #   --fix-cron WHEN         when the scheduled fix runs, as --cron [weekdays]
+#   --fork-copy on|off      "@claude fix" on a fork's PR works on a copy in
+#                           this repository, whose CI runs the fork's code
+#                           with its secrets [on in ultra-mayhem]
 #   --no-autofix            no "@claude fix" in normal or a mayhem mode
 #   --autofix-retries N     when CI fails on the bot's own issue-fix PR, fix
 #                           it again up to N times, then hand it to a person;
@@ -122,6 +125,7 @@ read_prefs() {
       review-on-open) review_on_open="$value" ;;
       review-on-push) review_on_push="$value" ;;
       scheduled-fix) scheduled_fix="$value" ;;
+      fork-copy) fork_copy="$value" ;;
       fix-cron) fix_cron="$value" ;;
       autofix)
         [[ "$value" =~ ^(on|off)$ ]] || die "$file: autofix must be on or off"
@@ -202,6 +206,7 @@ revisit=""
 review_on_open=""
 review_on_push=""
 scheduled_fix=""
+fork_copy=""
 fix_cron=weekdays
 autofix=on
 retries=3
@@ -248,6 +253,7 @@ while [[ $# -gt 0 ]]; do
     --review-on-open) need "$@"; review_on_open="$2"; shift 2 ;;
     --review-on-push) need "$@"; review_on_push="$2"; shift 2 ;;
     --scheduled-fix) need "$@"; scheduled_fix="$2"; shift 2 ;;
+    --fork-copy) need "$@"; fork_copy="$2"; shift 2 ;;
     --fix-cron) need "$@"; fix_cron="$2"; shift 2 ;;
     --no-autofix) autofix=off; shift ;;
     --autofix-retries) need "$@"; retries="$2"; shift 2 ;;
@@ -349,6 +355,13 @@ retries_asked="$retries"
 [[ "$mode" != conservative ]] || autofix=off
 [[ "$retries" =~ ^[0-9]+$ ]] || die "--autofix-retries must be a whole number (0 = never)"
 [[ "$autofix" == on ]] || retries=0
+fork_copy_asked="$fork_copy"
+if [[ -z "$fork_copy" ]]; then
+  fork_copy=off
+  [[ "$mode" != ultra-mayhem || "$autofix" == off ]] || fork_copy=on
+fi
+[[ "$fork_copy" =~ ^(on|off)$ ]] || die "--fork-copy must be on or off"
+[[ "$fork_copy" == off || "$autofix" == on ]] || die "--fork-copy on needs \"@claude fix\" (not conservative or --no-autofix)"
 [[ -z "$edit_github" || "$edit_github" =~ ^(yes|no)$ ]] || die "--edit-github must be yes or no"
 edit_github_asked="$edit_github"
 if [[ -z "$edit_github" ]]; then
@@ -465,6 +478,7 @@ set_line "$conf" "revisit = " "revisit = $revisit"
 set_line "$conf" "review_on_open = " "review_on_open = $review_on_open"
 set_line "$conf" "review_on_push = " "review_on_push = $review_on_push"
 set_line "$conf" "scheduled_fix = " "scheduled_fix = $scheduled_fix"
+set_line "$conf" "fork_copy = " "fork_copy = $fork_copy"
 set_line "$conf" "allow_no_ci = " "allow_no_ci = $allow_no_ci"
 if [[ "$mode" != conservative && "$autofix" == off ]]; then set_line "$conf" "# autofix = off" "autofix = off"; fi
 set_line "$conf" "autofix_retries = " "autofix_retries = $retries"
@@ -593,6 +607,7 @@ if [[ -n "$revisit_asked" ]]; then options="$options"$'\n'"revisit = $revisit_as
 if [[ -n "$review_on_open_asked" ]]; then options="$options"$'\n'"review-on-open = $review_on_open_asked"; fi
 if [[ -n "$review_on_push_asked" ]]; then options="$options"$'\n'"review-on-push = $review_on_push_asked"; fi
 if [[ -n "$scheduled_fix_asked" ]]; then options="$options"$'\n'"scheduled-fix = $scheduled_fix_asked"; fi
+if [[ -n "$fork_copy_asked" ]]; then options="$options"$'\n'"fork-copy = $fork_copy_asked"; fi
 if [[ "$mode" == ultra-mayhem ]]; then options="$options"$'\n'"fix-cron = $fix_cron"; fi
 if [[ -n "$edit_github_asked" ]]; then options="$options"$'\n'"edit-github = $edit_github_asked"; fi
 file_list=""
@@ -681,6 +696,7 @@ field '"@claude" mentions' "$mentions"
 field "Revisit PRs it acted on last" "$revisit"
 field "Review PRs when they open" "$review_on_open"
 field "Review PRs on each push" "$review_on_push"
+field "Fix fork PRs on a copy" "$fork_copy"
 if [[ "$scheduled_fix" == on && -n "$fix_cron_expr" ]]; then
   field "Fix issues unasked" "$(when_for "$fix_cron"), one labelled issue each"
 else
@@ -720,6 +736,7 @@ cat <<'EOF'
   | Merge packaging, build, and license files             | no           | no           | no         | yes          |
   | Add dependencies in fixes                             | no           | no           | no         | yes          |
   | Fix labelled issues unasked, on a schedule            | no           | no           | no         | yes          |
+  | Fix fork PRs on a copy (CI runs it with secrets)      | no           | no           | no         | yes          |
   | Merge docs, dependency upgrades, small tested changes | no           | yes          | yes        | yes          |
   | Merge anything that passes CI and review              | no           | no           | yes        | yes          |
   | "@claude fix" on an issue opens a PR                  | no           | yes, a draft | yes, ready | yes, ready   |

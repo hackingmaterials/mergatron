@@ -20,9 +20,10 @@ it also runs without anyone asking.
 <tr><td rowspan="3"><code>@claude review</code></td><td></td><td>Do the same for one PR</td><td>✅ via <code>@claude sweep</code>, which reviews every PR; on its own when CI passes on the bot's own fix PR, and with its two options</td></tr>
 <tr><td><code>review_on_open</code></td><td>Review each PR as it opens or leaves draft</td><td>✅ on PR open (<span class="m-u">ultra-mayhem</span> default) ⚠️</td></tr>
 <tr><td><code>review_on_push</code></td><td>Review a PR again on each push to it</td><td>✅ on each push (<span class="m-u">ultra-mayhem</span> default) ⚠️</td></tr>
-<tr><td rowspan="5"><code>@claude fix &lt;request&gt;</code></td><td></td><td>Commit a fix to a PR, or open a PR that fixes an issue</td><td>✅ to retry a PR that <code>@claude fix</code> opened, when its CI fails; on a schedule only with <code>scheduled_fix</code> (<span class="m-u">ultra-mayhem</span>)</td></tr>
+<tr><td rowspan="6"><code>@claude fix &lt;request&gt;</code></td><td></td><td>Commit a fix to a PR, or open a PR that fixes an issue</td><td>✅ to retry a PR that <code>@claude fix</code> opened, when its CI fails; on a schedule only with <code>scheduled_fix</code> (<span class="m-u">ultra-mayhem</span>)</td></tr>
 <tr><td><code>autofix_prs</code>, <code>autofix_issues</code></td><td>Allow fixes on PRs, on issues</td><td>❌ settings only</td></tr>
 <tr><td><code>autofix_retries</code></td><td>Retry its own fix PR when CI fails, up to N times (3)</td><td>✅ on CI failing on the bot's PR</td></tr>
+<tr><td><code>fork_copy</code></td><td>On a fork's PR, commit to a copy, <code>autofix/pr-&lt;n&gt;</code>, opened as a PR that links back. Its CI runs the fork's code with this repository's secrets</td><td>❌ setting only (<span class="m-u">ultra-mayhem</span> default)</td></tr>
 <tr><td><code>merge_own_fixes</code></td><td>Open fix PRs ready for review, and let the bot merge them</td><td>✅ via <code>@claude sweep</code> (the merge)</td></tr>
 <tr><td><code>scheduled_fix</code></td><td>Fix one open issue per run, unasked: one the scan opened, or a maintainer labelled <code>bot fix</code></td><td>✅ on the <code>cron</code> line in <code>workflows/mergatron_autofix.yml</code> (<span class="m-u">ultra-mayhem</span> only, on by default)</td></tr>
 <tr><td rowspan="2"><code>@claude scan &lt;focus&gt;</code></td><td></td><td>Read the repo and open issues for real problems</td><td>✅ on the <code>cron</code> line in <code>workflows/mergatron_scan.yml</code> (weekly)</td></tr>
@@ -72,6 +73,7 @@ GitHub doesn't allow them, or they would let the bot get around its gates.
 | Issue: close (by merging own fix) | `@claude sweep`, `@claude review` | ❌ | ❌ | ✅ | ✅ |
 | **Fix** | | | | | |
 | PR: commit (same repo, `autofix_prs`) | `@claude fix` | ❌ | ✅ | ✅ | ✅ |
+| PR: commit (fork: to a copy, `autofix/pr-<n>`, opened as a PR linking back; `fork_copy`) | `@claude fix` | ❌ | ❌ | ❌ | ✅ |
 | Issue: open fix PR (`autofix_issues`) | `@claude fix` | ❌ | draft | ready | ready |
 | PR: retry own fixes until CI passes (`autofix_retries`, 3) | CI fails on the bot's PR | ❌ | ✅ | ✅ | ✅ |
 | Fix: add dependencies when the fix needs them | `@claude fix` | ❌ | ❌ | ❌ | ✅ |
@@ -81,7 +83,6 @@ GitHub doesn't allow them, or they would let the bot get around its gates.
 | PR: answer | `@claude <question>` | ✅ | ✅ | ✅ | ✅ |
 | Issue: answer, investigate | `@claude <question>` | ✅ | ✅ | ✅ | ✅ |
 | **Never** | | | | | |
-| PR: commit (fork) | never (workflow) | ❌ | ❌ | ❌ | ❌ |
 | PR: commit (default branch) | never (script) | ❌ | ❌ | ❌ | ❌ |
 | PR: merge (failing CI) | never (script) | ❌ | ❌ | ❌ | ❌ |
 | PR: merge (its own workflows, rules, gates; agent instructions; secrets; binary data) | never (script) | ❌ | ❌ | ❌ | ❌ |
@@ -92,6 +93,18 @@ GitHub doesn't allow them, or they would let the bot get around its gates.
 | Issue: fix unasked, on a schedule (`scheduled_fix`) | unasked code changes: safe only on private repos | ❌ | ❌ | ❌ | ✅ |
 
 ⚠️ Needs `pull_request_target` allowed on public repositories; see [Setup](setup.md#2-install).
+
+### Why <span class="m-u">ultra-mayhem</span> is for private repositories only
+
+| What it does | Why it's dangerous |
+|---|---|
+| Fixes fork PRs on a copy (`fork_copy`) | The contributor's code is copied into this repository, where CI runs it with the repository's secrets, so a contributor could write code that steals them. |
+| Reviews each PR on open and on each push (`review_on_open`, `review_on_push`) | Anyone who opens a PR starts a bot run that has the repository's secrets and write token, and steers it with text they wrote. Every push also costs an API call. |
+| Merges packaging, build, and license files | Packaging and build files run code when the project is installed or built, on users' machines and in CI. License files set the project's legal terms. |
+| Adds dependencies in fixes | A new dependency is someone else's code running everywhere the project is installed. Text in an issue or PR can steer the bot toward a malicious or look-alike package. |
+| Fixes labelled issues unasked, on a schedule (`scheduled_fix`) | The bot changes code with nobody asking, working from issue text. Text planted in an issue, or in the files the scan reads, can steer what it writes. |
+
+On a private repository only people you've given access can open PRs and issues, so these risks mostly go away.
 
 ## Gates
 
@@ -117,12 +130,14 @@ Used by sweep and review. Refuses when:
 
 ### `mergatron_autofix_publish.sh`: commit a fix
 
-Used by fix: commits to a PR's branch, or opens a fix PR for an issue.
+Used by fix: commits to a PR's branch (for a fork, to a copy, `autofix/pr-<n>`, opened as a PR that links back), or opens a fix PR for an issue.
 Refuses when:
 
 - the mode is <span class="m-c">conservative</span>, or `autofix_prs` / `autofix_issues` is off for the target;
 - the target is not open;
-- the PR comes from a fork, its branch is the default branch, or it changed while the bot worked;
+- the PR's branch is the default branch, or the PR (or the bot's copy of a fork's PR) changed while the bot worked;
+- the PR is from a fork and `fork_copy` is off;
+- a fork's PR changes a protected file: once copied, its code runs in this repository's CI;
 - someone else pushed to the bot's fix branch;
 - the change doesn't apply, is empty, or has conflict markers, renames, mode changes, symlinks, binary files, or unusual file names;
 - it touches a `protected` file, or a file outside `autofix_paths`;

@@ -36,6 +36,7 @@ It asks you to choose a mode: <span class="m-c">conservative</span>, <span class
 | `--mode` | <span class="m-c">conservative</span>, <span class="m-n">normal</span>, <span class="m-m">mayhem</span>, or <span class="m-u">ultra-mayhem</span>. |
 | `--maintainer @handle` | Who the bot escalates to. Repeat for more; the first is the default contact. |
 | `--cron`, `--scan-cron`, `--deps-cron`, `--fix-cron` | When the sweep, the scan, the pip-tools upgrade PR, and the scheduled fix (<span class="m-u">ultra-mayhem</span> only) run: `weekdays`, `daily`, `weekly`, `6h`, `never`, or a cron expression in UTC such as `"30 3 * * 2"`. |
+| `--fork-copy on\|off` | `@claude fix` on a fork's PR works on a copy in this repository, whose CI runs the fork's code with its secrets. On by default in <span class="m-u">ultra-mayhem</span>, off elsewhere. |
 | `--scheduled-fix on\|off` | <span class="m-u">ultra-mayhem</span> only: fix one labelled issue per scheduled run, unasked. On by default in ultra-mayhem. |
 | `--scan-guidance "TEXT"` | Guidance for the scan, e.g. `"only report security problems"`. |
 | `--preferences FILE` | Reuse the options saved in a `MY_PREFERENCES.md`. Options also given on the command line win. |

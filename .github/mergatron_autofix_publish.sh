@@ -6,6 +6,8 @@
 #
 # For an issue: commit to autofix/issue-<n> and open a PR that fixes it
 # (a draft, unless merge_own_fixes = yes). For a PR: add one commit to it.
+# For a PR from a fork, which the bot can't push to: add the commit to a
+# copy of it, autofix/pr-<n>, opened as a PR that links back.
 # Posts the result, or why it refused, on the issue or PR. Uses the token
 # in GH_TOKEN or GITHUB_TOKEN (the Claude app's, so CI runs on the result).
 #
@@ -171,13 +173,39 @@ default=$(gh repo view --json defaultBranchRef --jq .defaultBranchRef.name)
 
 # For a PR, check its branch first: in this repo, not the default branch,
 # and unchanged since Claude started.
+fork=no
 if [[ "$target" == pr ]]; then
-  pr=$(gh pr view "$number" --json headRefName,headRefOid,isCrossRepository)
-  [[ $(jq -r .isCrossRepository <<<"$pr") == false ]] ||
-    fail "comes from a fork; the bot only commits to branches in this repository"
-  branch=$(jq -r .headRefName <<<"$pr")
-  [[ "$branch" != "$default" ]] || fail "its branch is the default branch"
-  [[ $(jq -r .headRefOid <<<"$pr") == "$base" ]] || fail "the PR changed while the bot worked; ask again"
+  pr=$(gh pr view "$number" --json headRefName,headRefOid,isCrossRepository,author)
+  if [[ $(jq -r .isCrossRepository <<<"$pr") == false ]]; then
+    branch=$(jq -r .headRefName <<<"$pr")
+    [[ "$branch" != "$default" ]] || fail "its branch is the default branch"
+    [[ $(jq -r .headRefOid <<<"$pr") == "$base" ]] || fail "the PR changed while the bot worked; ask again"
+  else
+    # A fork: work on the bot's copy, autofix/pr-<n>, started from the PR's
+    # head. Continue the copy if it exists; else start from the PR itself.
+    # Only with fork_copy on: the copy's CI runs the fork's code with this
+    # repository's secrets.
+    [[ "$fork_copy" == on ]] || fail "the PR is from a fork, and fork_copy is off in mergatron.conf"
+    fork=yes
+    branch="autofix/pr-$number"
+    remote fetch -q origin "+refs/heads/$default:refs/remotes/origin/$default"
+    if [[ -n "$(remote ls-remote origin "refs/heads/$branch")" ]]; then
+      remote fetch -q origin "+refs/heads/$branch:refs/remotes/origin/$branch"
+    fi
+    old=$(git rev-parse -q --verify "refs/remotes/origin/$branch" || true)
+    if [[ -n "$old" ]]; then
+      [[ "$old" == "$base" ]] || fail "$branch changed while the bot worked; ask again"
+    else
+      [[ $(jq -r .headRefOid <<<"$pr") == "$base" ]] || fail "the PR changed while the bot worked; ask again"
+    fi
+    # Once copied, the contributor's code runs in this repository's CI, with
+    # its secrets. Never copy changes to protected files, CI included.
+    from=$(git merge-base "origin/$default" "$base")
+    while IFS= read -r f; do
+      [[ -z "$f" ]] || ! matches_any "$f" ${protected[@]+"${protected[@]}"} ||
+        fail "the PR changes protected file $f, so the bot won't copy it into this repository"
+    done < <(git diff --name-only "$from" "$base")
+  fi
 fi
 
 # Check the patch applies to the commit Claude started from.
@@ -247,6 +275,34 @@ commit() {
 }
 # Push with the token; the repository keeps no credentials of its own.
 push() { remote push -q "$@"; }
+
+if [[ "$fork" == yes ]]; then
+  # A fork's PR: commit to the copy, then open or update its PR, which
+  # carries the contributor's commits and the bot's.
+  commit "Apply changes requested by @$requester to #$number"
+  push --force-with-lease="refs/heads/$branch:$old" origin "$new:refs/heads/$branch"
+  sha=$(git rev-parse --short "$new")
+  author=$(jq -r .author.login <<<"$pr")
+  draft=(--draft)
+  if [[ "$merge_own_fixes" == yes ]]; then draft=(); fi
+  body="$summary
+
+Builds on #$number by @$author: its commits, plus the changes @$requester asked for. The bot can't push to a fork, so it works on this copy. Merging this merges #$number's commits too.
+
+<!-- mergatron: requester=$requester retries=0 -->"
+  url=$(gh pr list --head "$branch" --state open --json url,isCrossRepository \
+    --jq '[.[] | select(.isCrossRepository | not)][0].url // empty')
+  if [[ -z "$url" ]]; then
+    url=$(gh pr create ${draft[@]+"${draft[@]}"} --base "$default" --head "$branch" --title "#$number with requested changes: $title" --body "$body")
+  else
+    gh pr edit "$url" --body "$body" >/dev/null
+  fi
+  gh pr comment "$number" --body "$summary
+
+The bot can't push to a fork, so it pushed $sha to a copy of this PR: $url. @$author, your commits are in it. Its CI runs this PR's code with this repository's secrets."
+  echo "PUSHED $sha to $branch for #$number: $url"
+  exit 0
+fi
 
 if [[ "$target" == pr ]]; then
   # A PR: add one commit to its branch. The lease makes the push fail if the

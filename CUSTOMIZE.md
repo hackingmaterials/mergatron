@@ -179,6 +179,7 @@ under it, word for word. Do this even if they already named a mode.
 > | Merge packaging, build, and license files (`setup.py`, `Dockerfile*`, `LICENSE*`, ...) | no | no | no | yes |
 > | Add dependencies when a fix needs them | no | no | no | yes |
 > | Fix issues unasked, on a schedule: ones the scan opened or a maintainer labelled "bot fix" | no | no | no | yes |
+> | Fix fork PRs on a copy in this repo, whose CI runs the fork's code with its secrets | no | no | no | yes |
 > | Always escalate security and cost risks, protected files, domain risk areas | yes | yes | yes | yes |
 >
 > **Use ultra-mayhem only on private repositories.**
@@ -275,6 +276,7 @@ comes last.
 | 2 | Should Claude auto-merge trivial doc updates and typo fixes? | no / yes / yes |
 | 3 | Should Claude auto-merge PRs that pass CI and follow the code guidance (tests included, nothing risky, no protected files like CI workflows)? | no / yes / yes |
 | 4 | Should Claude commit fixes to PRs failing CI or the code guidance, when a maintainer asks ("@claude fix" on the PR)? | no / yes / yes |
+| 4a | On a PR from a fork, which the bot can't push to: should "@claude fix" copy the PR to a branch in this repo and fix it there, as a new PR that links back? The copy's CI runs the fork's code with this repo's secrets, so say yes only for a private repo or trusted contributors. Skip if 4 is no. Pass it as `--fork-copy on` or `off`. | no / no / no (ultra-mayhem: yes) |
 | 5 | Should Claude open PRs fixing issues, when a maintainer asks ("@claude fix" on the issue)? | no / yes / yes |
 | 5a | Should Claude merge its own issue-fix PRs once CI passes? | no / no / yes |
 | 5b | Should Claude retry its own issue-fix PRs when CI fails? It fixes the PR again, up to 3 times, until CI passes, then merges it (if 5a is yes) or hands it to the maintainer who asked. Each retry is another Claude run. | no / yes / yes |
@@ -501,7 +503,7 @@ In this directory:
   --review-on-push on|off --max-prs N --mentions on|off \
   --autofix-retries N \
   --edit-github yes|no --scan on|off --scan-cron WHEN --max-issues N \
-  --scan-guidance "TEXT" --deps-cron WHEN
+  --scan-guidance "TEXT" --deps-cron WHEN --fork-copy on|off
 ```
 
 Add these as needed:
@@ -681,6 +683,7 @@ mode, which never merges or commits.
 | No "@claude fix" on PRs, or on issues | `autofix_prs = off`, `autofix_issues = off`. With both off, delete the autofix files. |
 | The bot to merge its own issue-fix PRs, or not | `merge_own_fixes = yes` or `no` |
 | The bot to retry its own fix PRs more or fewer times when CI fails, or never | `autofix_retries = N`; 0 = never. To turn retries on when they are 0, rerun `setup.sh` with `--autofix-retries N` instead: it also adds the `workflow_run` triggers they need. |
+| "@claude fix" on a fork's PR to work on a copy in this repo, or to stop | `fork_copy = on` or `off` (on by default in ultra-mayhem). The copy's CI runs the fork's code with this repo's secrets. |
 | The bot to fix labelled issues unasked on a schedule, or to stop (ultra-mayhem only) | `scheduled_fix = on` or `off`; the schedule is the `cron` line in `.github/workflows/mergatron_autofix.yml`. To turn it on when that workflow has no schedule, rerun `setup.sh` with `--scheduled-fix on`. Other modes ignore it. |
 | The bot to scan the repo and open issues, or to stop | `scan = on` or `off`. To turn it on when the scan files don't exist, rerun `setup.sh` with `--scan on`. |
 | The bot to scan more or less often, or open more or fewer issues | The `cron` line in `.github/workflows/mergatron_scan.yml`; `scan_max_issues`. It can also be run by hand from the Actions tab, with an optional focus. |
