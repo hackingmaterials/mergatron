@@ -1,6 +1,6 @@
 # Mergatron preferences for hackingmaterials/mergatron
 
-Made by `setup.sh` in mergatron at commit `efb4e29`.
+Made by `setup.sh` in mergatron at commit `e8fa65b`.
 
 Keep this file in the repository's `.github/`, with the other mergatron
 files. When mergatron changes, it makes new files from these
@@ -30,7 +30,7 @@ pip-tools = no
 allow-no-ci = no
 autofix-retries = 3
 ci-workflow = ci
-scan = off
+scan = on
 scan-cron = weekly
 max-issues = 3
 revisit = on
@@ -54,6 +54,9 @@ over these doesn't remove the ones an update no longer makes, so
 - `mergatron_autofix_rules.md`
 - `mergatron_autofix_publish.sh`
 - `workflows/mergatron_autofix.yml`
+- `mergatron_scan_rules.md`
+- `mergatron_issue.sh`
+- `workflows/mergatron_scan.yml`
 - `MY_PREFERENCES.md`
 
 ## Customizations
