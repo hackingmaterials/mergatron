@@ -1,96 +1,79 @@
 ---
-hide:
-  - navigation
 title: Setup
 ---
 
 # Setup
 
-## Step 1: Generate files
+## 1. Generate the files
 
-=== "Option A: with an agent"
+### With an agent
 
-    Run `setup.sh` through your agent, from the mergatron directory, for your
-    repo, e.g.:
+From the mergatron directory, ask your agent:
 
-    ```markdown
-    Read CUSTOMIZE.md and walk me through setting up mergatron for
-    hackingmaterials/my_repo
-    ```
-
-=== "Option B: by hand, then refine"
-
-    **B1. Run**
-
-    ```sh
-    ./setup.sh --repo hackingmaterials/my_repo --mode normal --maintainer @someone
-    ```
-
-    `setup.sh --help` tells you more. Important parameters are:
-
-    - `--repo OWNER/REPO` (required): for example, `hackingmaterials/matminer`.
-    - `--mode`: a preset list of options and scripts that can be set easily,
-      refined later. Values are `conservative`, `normal`, `mayhem`, and
-      `ultra-mayhem`. Use `ultra-mayhem` only on private repositories.
-    - `--maintainer`: maintainers the bot tags when it escalates. The first is
-      the default; repeat the option to list more.
-    - `--cron`, `--scan-cron`, `--deps-cron`: when the sweep, the scan, and
-      the pip-tools upgrade PR run: `weekdays`, `daily`, `weekly`, `6h`,
-      `never`, or any cron expression in UTC, such as `"30 3 * * 2"`.
-    - `--preferences FILE`: reuse the options saved in a `MY_PREFERENCES.md`
-      (see [Step 3](#step-3-update-later-with-repo-specific-preferences)).
-      Options you also give win.
-
-    The files go to `output/REPO/.github/`, with a `MY_PREFERENCES.md` that
-    saves your choices.
-
-    **B2. Customize further.** Either:
-
-    - have your agent guide you through `CUSTOMIZE.md`, using the prompt
-      `setup.sh` prints at the end, or
-    - edit `output/REPO/.github/mergatron_rules.md` (and `mergatron.conf` for
-      settings) yourself. List your edits under "Customizations" in
-      `MY_PREFERENCES.md`, so an update can make them again.
-
-## Step 2: Put in your repo
-
-Copy the contents of `output/REPO/.github/` into your repo's `.github/` and
-merge to `main`. Nothing runs until it's there. Keep `MY_PREFERENCES.md` with
-the rest: updates read it.
-
-If the API key isn't set yet:
-
-```sh
-gh secret set ANTHROPIC_API_KEY -R OWNER/REPO
+```markdown
+Read CUSTOMIZE.md and walk me through setting up mergatron for
+hackingmaterials/my_repo
 ```
 
-To bill a Claude subscription instead, set `CLAUDE_CODE_OAUTH_TOKEN` to the
-one-year token `claude setup-token` prints. If both secrets are set, the API
-key is used.
+It asks you to choose a mode: conservative, normal, mayhem, ultra-mayhem
+(private repositories only), or custom.
 
-To choose a model for either bot, add `--model <id>` to `claude_args` in its
-workflow (see "Refine" in `CUSTOMIZE.md`).
+- A preset mode asks only who maintains the repo, when to sweep, and, in
+  modes that scan, when to scan and any guidance for the scan. Each default
+  names its mode, e.g. "(mayhem default: weekdays at 9am Pacific)". It then
+  shows the saved choices and asks whether to change any.
+- Custom asks every question.
 
-Run `/install-github-app` in Claude Code, from your repo, so the bot posts as
-`claude[bot]`. Skip its own workflows.
+### By hand
 
-!!! warning "Reviews on PR open and push need a GitHub setting"
-    `review_on_open` and `review_on_push` (on by default in
-    <span class="mode ultra">ultra-mayhem</span>) use the
-    `pull_request_target` trigger, which GitHub blocks on public repositories.
-    Until you allow it, each PR open or push starts a run that fails at
-    startup. In the repo: **Settings → Actions → Policies → new policy**. Set
-    it to active (not Evaluate), target `.github/workflows/mergatron.yml`, and
-    under **Restrict events** allow `pull_request_target`, along with
-    `issue_comment`, `schedule`, `workflow_dispatch`, and `workflow_run`.
-    Private repositories don't need this.
+```sh
+./setup.sh --repo hackingmaterials/my_repo --mode normal --maintainer @someone
+```
 
-## Step 3: Update later with repo-specific preferences
+| Option | Meaning |
+|---|---|
+| `--repo OWNER/REPO` | Required. The target repository. |
+| `--mode` | `conservative`, `normal`, `mayhem`, or `ultra-mayhem`. |
+| `--maintainer @handle` | Who the bot escalates to. Repeat for more; the first is the default contact. |
+| `--cron`, `--scan-cron`, `--deps-cron` | When the sweep, the scan, and the pip-tools upgrade PR run: `weekdays`, `daily`, `weekly`, `6h`, `never`, or a cron expression in UTC such as `"30 3 * * 2"`. |
+| `--scan-guidance "TEXT"` | Guidance for the scan, e.g. `"only report security problems"`. |
+| `--preferences FILE` | Reuse the options saved in a `MY_PREFERENCES.md`. Options also given on the command line win. |
 
-`MY_PREFERENCES.md` saves your preferences during setup, including custom
-instructions.
+`setup.sh --help` lists the rest. Output goes to `output/REPO/.github/`,
+with a `MY_PREFERENCES.md` that records every choice.
 
-Agents read:
+To customize further, have your agent follow `CUSTOMIZE.md` (`setup.sh`
+prints the prompt), or edit `mergatron_rules.md` and `mergatron.conf`
+yourself and list the edits under "Customizations" in `MY_PREFERENCES.md`
+so an update can make them again.
+
+## 2. Install
+
+1. Copy `output/REPO/.github/` into the repository's `.github/` and merge
+   to `main`. Nothing runs until it is on the default branch. Keep
+   `MY_PREFERENCES.md` with the rest.
+2. Set the API key: `gh secret set ANTHROPIC_API_KEY -R OWNER/REPO`. To bill
+   a Claude subscription instead, set `CLAUDE_CODE_OAUTH_TOKEN` to the token
+   `claude setup-token` prints. If both are set, the API key is used.
+3. Run `/install-github-app` in Claude Code from the repository, so the bot
+   posts as `claude[bot]`. Skip its own workflows.
+
+To choose a model, add `--model <id>` to `claude_args` in the bot's
+workflow.
+
+**`review_on_open` and `review_on_push`** (on by default in ultra-mayhem)
+use the `pull_request_target` trigger, which GitHub blocks on public
+repositories. Until it is allowed, each PR open or push starts a run that
+fails at startup. To allow it: Settings → Actions → Policies → new policy;
+enforcement active (not Evaluate); target
+`.github/workflows/mergatron.yml`; under Restrict events allow
+`pull_request_target`, `issue_comment`, `schedule`, `workflow_dispatch`,
+and `workflow_run`. Private repositories don't need this.
+
+## 3. Update
+
+`MY_PREFERENCES.md` holds every choice, including custom instructions. To
+regenerate after mergatron changes, ask your agent:
 
 ```markdown
 Read CUSTOMIZE.md and update the mergatron files for
@@ -102,3 +85,5 @@ Or by hand, which reuses the options but not the customizations:
 ```sh
 ./setup.sh --preferences path/to/my_repo/.github/MY_PREFERENCES.md
 ```
+
+To change anything else, ask your agent to customize the existing setup.

@@ -123,4 +123,29 @@ grep -qF "the person's answer in their exact words, in quotes" <<<"$flat" ||
 grep -qF "Record only what the person said." <<<"$flat" ||
   fail "CUSTOMIZE.md doesn't keep the agent's own text out of the answers"
 
+# A preset mode asks only the quick questions; custom asks them all. Each
+# default names the mode it comes from. The report ends by saying where the
+# preferences are and that an agent can change them.
+for want in "### The quick path: a preset mode" "### The full path: custom" \
+  "five options" "(mayhem default: weekdays at 9am Pacific)" "never a bare \"default\"" \
+  "Do you want to change any of them? (MODE default: no)" \
+  "Any guidance for the scan?" "All your preferences are in \`.github/MY_PREFERENCES.md\`." \
+  "ask your agent to customize the existing mergatron setup"; do
+  sed 's/^ *> *//' CUSTOMIZE.md | tr -s ' \n' ' ' | grep -qF -- "$want" || fail "CUSTOMIZE.md doesn't have: $want"
+done
+if grep -qi "fine-tune" CUSTOMIZE.md; then fail "CUSTOMIZE.md still has the fine-tune question"; fi
+
+# The scan guidance goes into the scan rules and is saved.
+sg_repo=mergatron-test/scan-guidance-test
+sg_out=output/scan-guidance-test
+bash setup.sh --repo "$sg_repo" --mode mayhem --maintainer @a --scan-guidance "only report security problems" </dev/null >/dev/null 2>&1 ||
+  fail "setup.sh --scan-guidance failed"
+grep -qx "only report security problems" "$sg_out/.github/mergatron_scan_rules.md" ||
+  fail "the scan guidance isn't in mergatron_scan_rules.md"
+grep -qx "scan-guidance = only report security problems" "$sg_out/.github/MY_PREFERENCES.md" ||
+  fail "MY_PREFERENCES.md doesn't save the scan guidance"
+bash setup.sh --repo "$sg_repo" --mode mayhem --maintainer @a </dev/null >/dev/null 2>&1
+grep -qx "None given." "$sg_out/.github/mergatron_scan_rules.md" || fail "no scan guidance doesn't say 'None given.'"
+rm -rf "$sg_out" "$sg_out.previous"
+
 exit $failed

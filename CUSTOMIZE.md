@@ -63,12 +63,21 @@ This is mandatory, however you were asked ("set up", "walk me through",
 - **The person sees a table only where this file says to show one:** the
   mode table, the table of who can trigger the bot, and the two style
   tables. Each comes with one question.
-- **Ask every question that applies.** Don't skip one because you think
-  you know the answer, because you found it in the repo, or because the
-  person seems in a hurry. Only the person skips questions: with a no to
-  the fine-tune question, with saved preferences that already answer them,
-  or by telling you to stop asking. Then use the defaults for the rest,
-  and say which those are.
+- **Ask every question on the chosen path, and no others.** A preset mode
+  (conservative, normal, mayhem, ultra-mayhem) takes the quick path: only
+  the few questions in "The quick path" below. Custom takes the full path:
+  every question in this step. The full path is the whole question set;
+  the quick path is a subset of it, and the mode answers the rest. Don't
+  skip a question on the path because you think you know the answer,
+  because you found it in the repo, or because the person seems in a
+  hurry. Only the person skips questions: with saved preferences that
+  already answer them, or by telling you to stop asking. Then use the
+  defaults for the rest, and say which those are.
+- **Name whose default it is.** On the quick path, show every default as
+  the chosen mode's, e.g. "(mayhem default: weekdays at 9am Pacific)" or
+  "(normal default: no)", never a bare "default". On the full path, show
+  them as normal's, which custom starts from, e.g. "(normal default:
+  yes)".
 - **Don't run `setup.sh` or edit the files until the questions are done,**
   except in "Update from saved preferences", which makes the files first.
 - **Keep what the person says, word for word.** You record their answers
@@ -82,14 +91,12 @@ This is mandatory, however you were asked ("set up", "walk me through",
      and the `cron` line in `output/REPO/.github/workflows/mergatron.yml`.
   2. Show the table from step 1, and say which mode and settings the files
      use.
-  3. Ask the fine-tune question from step 1. If no, go on to item 6.
-  4. Ask the auto-adjust question from step 1.
-  5. Ask the two style questions from the end of step 1.
-  6. Ask the custom guidance question from the end of step 1. Always ask
-     it, even if the person said no to fine-tuning.
-  7. Make any changes the person asks for by editing those files (step 4),
-     and record them (step 5).
-  8. Go on to step 3.
+  3. Ask whether to keep that mode or pick another, or custom, as step 1
+     says, then ask the questions on that path, skipping any the files
+     already answer the way the person wants.
+  4. Make any changes the person asks for by editing those files (step 4),
+     or rerun `setup.sh` where step 4 says to, and record them (step 5).
+  5. Go on to step 3 on the full path, or step 5 on the quick path.
 - **If it doesn't exist,** start at step 1.
 
 Ground rules:
@@ -175,6 +182,9 @@ under it, word for word. Do this even if they already named a mode.
 >
 > **Use ultra-mayhem only on private repositories.**
 >
+> **Or choose custom** to answer every question yourself, starting from
+> normal.
+>
 > **You can adjust any of this later.** Switch modes by editing the `mode`
 > line in `.github/mergatron.conf`. Change single behaviors with the other
 > lines in that file, e.g. how many PRs each sweep handles, whether
@@ -184,11 +194,10 @@ under it, word for word. Do this even if they already named a mode.
 > mode always wins: it stops every merge and commit.
 
 If the person named a mode, say which column applies and carry on.
-Otherwise ask which mode they want. Offer conservative, normal, and mayhem, plus ultra-mayhem on a private
-repository, and mark one as recommended. If you ask
-with a multiple-choice tool, give exactly those four options (three on a
-public repository). Recommend one this
-way:
+Otherwise ask which they want. Offer conservative, normal, mayhem,
+ultra-mayhem (on a private repository only), and custom, and mark one as
+recommended. If you ask with a multiple-choice tool, give exactly those
+five options (four on a public repository). Recommend one this way:
 - **Recommend conservative** if any of these hold:
   - merging deploys or publishes with no further human step;
   - it is a running service, or touches production data or credentials;
@@ -204,25 +213,45 @@ way:
   can open a PR there and put text in front of the bot, and ask them to
   confirm before using it.
 
-Then ask this, word for word (with the chosen mode), as yes or no, with yes
-as the default:
+### The quick path: a preset mode
 
-> Do you want to answer a few questions to fine-tune the setup? If not, I'll
-> use MODE mode's defaults and only ask who maintains the repo.
+With conservative, normal, mayhem, or ultra-mayhem, ask only these, one
+per message, in order, each with the chosen mode's default named as such:
 
-- **If yes,** follow every step below, in order.
-- **If no,** use the mode's defaults:
-  - Skip questions 0-7, the settings, and the auto-adjust question.
-    Treat auto-adjust as no.
-  - Ask only the maintainers question at the end of this step, unless the
-    person already named maintainers.
-  - In step 2, leave out `--cron`, `--max-prs`, `--mentions`,
-    `--revisit`, `--review-on-open`, `--review-on-push`, `--autofix-retries`, `--scan`, and `--edit-github`, so
-    `setup.sh` uses its defaults. Don't write answers into
-    `mergatron.conf`.
-  - Skip the style questions. Still ask the custom guidance question at
-    the end of this step.
-  - In step 3, do only "Write the custom guidance", then go on to step 5.
+1. **Maintainers:** who the bot escalates to, and who else maintains the
+   repo, as "Maintainers" below says, unless the person already named them
+   (MODE default: the person running this, `gh api user --jq .login`).
+2. **Sweep schedule:** how often the bot sweeps open PRs, with the choices
+   in the first settings table below (MODE default: weekdays at 9am
+   Pacific).
+3. **Scan schedule**, only in mayhem and ultra-mayhem, which scan: how
+   often the bot scans the repo for issues, with the choices in the second
+   settings table below (MODE default: weekly, Mondays at 9am Pacific).
+4. **Scan guidance**, only in mayhem and ultra-mayhem: the scan guidance
+   question below (MODE default: none).
+
+Skip everything else in this step: questions 0-7, the other settings,
+auto-adjust (treat it as no), the style questions, and the custom
+guidance. In step 2, pass only `--mode`, `--maintainer`, `--cron`, and in
+a mode that scans, `--scan-cron` and `--scan-guidance` if they gave
+guidance. Skip step 3.
+
+Then, after `setup.sh` runs, show the person the "Setup options" block of
+`output/REPO/.github/MY_PREFERENCES.md` and ask:
+
+> These are all your setup choices, saved in `MY_PREFERENCES.md`. Do you
+> want to change any of them? (MODE default: no)
+
+If yes, edit those lines and rerun `./setup.sh --preferences
+output/REPO/.github/MY_PREFERENCES.md`. Then go on to step 5.
+
+### The full path: custom
+
+With custom, ask every question below, in order: questions 0-7, the
+settings, the scan guidance (if 7 is yes), auto-adjust, the maintainers,
+the style questions, and the custom guidance. Start from normal: pass
+`--mode normal`, or `--mode conservative` if every one of 1-6 is no, and
+show each default as normal's.
 
 Then ask these questions **one at a time**, in order. Each is yes or no,
 except 0b, where the person picks any of four choices; offer the chosen
@@ -322,6 +351,24 @@ answer to 0:
 | How often the bot scans the repo for issues | Weekly, daily, weekdays, every 6 hours, a custom time, or never (only when run by hand) | Weekly, Mondays at 9am Pacific | `--scan-cron weekly\|daily\|weekdays\|6h\|"<cron>"\|never` |
 | How many issues each scan may open | Any whole number above 0 | 3 | `--max-issues N` |
 
+If 7 is yes (or, on the quick path, the mode scans), also ask the scan
+guidance question, as an open question:
+
+> Any guidance for the scan? For example, what to report or skip ("only
+> report security problems"), or how to suggest fixes in the issues it
+> opens ("always include a suggested patch"). Say "none" to use the
+> standard rules: bugs, security problems, docs that contradict the code,
+> and tests that can't catch a bug, with a fix when it is clear.
+
+Pass it to `setup.sh` as `--scan-guidance "<their words>"`, on one line,
+in their own words. It goes into `mergatron_scan_rules.md` and is saved
+in `MY_PREFERENCES.md`.
+
+If the repo uses pip-tools (`--pip-tools`, see step 2), also ask how often
+the dependency upgrade PR opens: weekly (Mondays at 8:00 UTC), daily,
+weekdays, a custom time, or never (only when run by hand). Pass it as
+`--deps-cron`.
+
 Then ask this, word for word, as yes or no, with no as the default:
 
 > Auto-adjust setup based on agent reading the target repo? The agent
@@ -338,8 +385,8 @@ Then ask this, word for word, as yes or no, with no as the default:
   questions.
 - **If yes,** follow every step below.
 
-Then always ask who the bot escalates to, and who else maintains the repo,
-unless the person already named maintainers. First show this, word for word, so the person knows the list doesn't
+**Maintainers.** Then always ask who the bot escalates to, and who else
+maintains the repo, unless the person already named maintainers. First show this, word for word, so the person knows the list doesn't
 decide who can use the bot:
 
 > The handles you give are who the bot escalates to and @-mentions. They
@@ -371,8 +418,8 @@ contact first.
 
 ### The style questions: comment style, then code style
 
-Unless the person skipped the questions, always ask these, even when the
-files already exist or the person seems in a hurry. They are two
+On the full path, always ask these, even when the files already exist or
+the person seems in a hurry. They are two
 questions, each in its own message with its table of defaults. First:
 
 > Next question: comment style. This is how the bot writes its reviews
@@ -415,10 +462,11 @@ Step 3 says where the answers go.
 
 ### The final question: custom guidance
 
-Always end with this one, as an open question, not multiple choice. Ask
-it in every case: when the person skipped the other questions, answered no
-to auto-adjust, the files already exist, or the person seems in a hurry.
-It is the person's chance to add what no other question covers.
+On the full path, always end with this one, as an open question, not
+multiple choice, even when the person answered no to auto-adjust, the
+files already exist, or the person seems in a hurry. It is the person's
+chance to add what no other question covers. On the quick path, skip it:
+they can ask for it later, as the report says.
 
 > Last question: is there anything specific to this repo you want the bots
 > to do or watch for? For example:
@@ -447,7 +495,8 @@ In this directory:
   --cron WHEN --revisit on|off --review-on-open on|off \
   --review-on-push on|off --max-prs N --mentions on|off \
   --autofix-retries N \
-  --edit-github yes|no --scan on|off --scan-cron WHEN --max-issues N --deps-cron WHEN
+  --edit-github yes|no --scan on|off --scan-cron WHEN --max-issues N \
+  --scan-guidance "TEXT" --deps-cron WHEN
 ```
 
 Add these as needed:
@@ -479,8 +528,7 @@ and only the options that change: it keeps the rest, and the
 
 Then write the answers to questions 1-5a into
 `output/REPO/.github/mergatron.conf`, so the file says exactly what was
-chosen. If the person skipped the questions, leave the file as `setup.sh`
-wrote it. `setup.sh` already wrote 5b as `autofix_retries`, together with
+chosen. On the quick path, leave the file as `setup.sh` wrote it. `setup.sh` already wrote 5b as `autofix_retries`, together with
 the workflow triggers retries need; don't change that line by hand.
 
 | Answer | Line |
@@ -504,9 +552,8 @@ own files (`.github/mergatron*`, which covers the autofix files) or `CODEOWNERS`
 
 ## 3. Fill in the repo-specific sections
 
-If the person skipped the questions, do only "Write the custom guidance",
-then go on to step 5. If they answered no to auto-adjust, skip to "Write
-the style answers".
+On the quick path, skip this step and go on to step 5. If the person
+answered no to auto-adjust, skip to "Write the style answers".
 
 Gather facts. A 403 or 404 means no access or no such setting, so note which.
 
@@ -675,15 +722,18 @@ Leave "Setup options" and "Files" as `setup.sh` wrote them.
 The record has two parts:
 
 - **Answers:** one bullet per question the person answered in step 1: the
-  fine-tune question, 0-7, the settings, auto-adjust, comment style, code
-  style, and the custom guidance. Each bullet is the question's name, then
+  mode, and on the quick path the maintainers, schedules, scan guidance,
+  and the `MY_PREFERENCES.md` question; on the full path 0-7, the
+  settings, the scan guidance, auto-adjust, the maintainers, comment
+  style, code style, and the custom guidance. Each bullet is the question's name, then
   the person's answer in their exact words, in quotes.
   - Copy the words from the conversation. Don't paraphrase, summarize,
     tidy, or add to them, and keep their spelling.
   - A short answer stays short: "yes", "keep the defaults", "nothing".
   - Record only what the person said. Nothing you recommended, inferred
     from the repo, or would have chosen is an answer. A question they
-    didn't answer gets no bullet. If they skipped the questions, say so.
+    didn't answer gets no bullet. On the quick path, say that the mode
+    answered the rest.
 - **Changes:** one bullet per change to a generated file: the file, the
   section or `mergatron.conf` line, and the text, in a fenced block if it
   is longer than a line. Each names the answer it carries out. Mark text
@@ -691,6 +741,11 @@ The record has two parts:
   must be wording they saw and confirmed (see "Write the custom
   guidance"). Include what you filled in with auto-adjust, marked
   "(auto-adjust)", with its evidence.
+
+Every preference must be in `MY_PREFERENCES.md`: a choice `setup.sh` takes
+is in "Setup options", and everything else, such as a `mergatron.conf`
+line you set for an answer, is under "Changes". If an answer changed a
+file and has no bullet, the next update loses it.
 
 It is a record, not a report: only what was chosen and done. Before you
 finish, check every quote under "Answers" against the conversation: each
@@ -715,3 +770,7 @@ Report to the person:
    set, give them the link it printed. Don't offer to set the key
    yourself; they paste it in their own terminal.
 5. Questions for you: anything you couldn't settle.
+6. This, word for word, last:
+   > **You can change any of this at any time:** ask your agent to
+   > customize the existing mergatron setup for REPO. All your
+   > preferences are in `.github/MY_PREFERENCES.md`.

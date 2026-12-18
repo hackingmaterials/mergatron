@@ -15,3 +15,5 @@ all fully tunable.
 > Use ultra-mayhem only on private repos.
 
 **📖 Docs: [hackingmaterials.lbl.gov/mergatron](https://hackingmaterials.lbl.gov/mergatron/)**
+
+Mergatron runs bleeding-edge mayhem mode on itself.
