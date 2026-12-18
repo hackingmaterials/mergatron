@@ -26,6 +26,16 @@ work="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/mergatron-work"
 mkdir -p "$work"
 date >"$work/ran"
 
+# Git runs commands named in its config, and Claude could have written the
+# checkout's .git/config or the runner's global config (issue #50). So no
+# git command here reads either: git uses a repository of its own, under the
+# work folder, that borrows the checkout's commits and reads its files, and
+# no global or system config. gh reads no config and no git remote either.
+checkout=$(pwd)
+export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_PAGER=cat
+export GH_CONFIG_DIR="$work/gh" GH_REPO="${GITHUB_REPOSITORY:-}"
+cd "$work"
+
 # Who asked, about what: set by mergatron_autofix.yml, not by Claude.
 number="${NUMBER:-}"
 requester="${REQUESTER:-}"
@@ -93,27 +103,48 @@ fi
 base=$(cat "$here/base.sha")
 [[ "$base" =~ ^[0-9a-f]{40}$ ]] || fail "bad base commit '$base'"
 
-# Take Claude's summary and change out of the working tree, leaving it clean.
-# The change is everything since base.sha, any replayed earlier attempt
-# included. Files the action resets to the default branch's version on PRs
-# are left out.
-summary=$(cat .autofix_summary.md 2>/dev/null || true)
-rm -f .autofix_summary.md
+# The bot's own repository: the checkout's commits through alternates, and a
+# remote with no credentials (push and fetch pass the token). It lists no
+# alternate refs, so git runs nothing in the checkout's repository.
+[[ "$GH_REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || fail "bad repository '$GH_REPO'"
+repo="$work/repo.git"
+rm -rf "$repo"
+git init -q --bare "$repo"
+export GIT_DIR="$repo"
+git config core.bare false
+git config core.alternateRefsCommand true
+echo "$checkout/.git/objects" >"$repo/objects/info/alternates"
+# The workflow keeps its trusted copy of .github in the checkout.
+echo "/.mergatron-trusted/" >>"$repo/info/exclude"
+git cat-file -e "$base^{commit}" || fail "base commit $base is not in the checkout"
+git remote add origin "${GITHUB_SERVER_URL:-https://github.com}/$GH_REPO"
+auth=$(printf 'x-access-token:%s' "$token" | base64 | tr -d '\n')
+# Usage: remote push|fetch|ls-remote <args>
+remote() { git -c http.extraheader="AUTHORIZATION: basic $auth" "$@"; }
+
+# Take Claude's summary and change out of the working tree, which this
+# leaves as it is. The change is everything since base.sha, any replayed
+# earlier attempt included. Files the action resets to the default branch's
+# version on PRs are left out.
+summary=$(cat "$checkout/.autofix_summary.md" 2>/dev/null || true)
 [[ -n "$summary" ]] || summary="The autofix bot left no summary; see the workflow run."
-skip=(':!.claude' ':!.claude-pr' ':!.claude.json' ':!.mcp.json' ':!.gitmodules' ':!.ripgreprc'
-  ':!CLAUDE.md' ':!CLAUDE.local.md' ':!.husky')
+skip=(':!.autofix_summary.md' ':!.claude' ':!.claude-pr' ':!.claude.json' ':!.mcp.json' ':!.gitmodules'
+  ':!.ripgreprc' ':!CLAUDE.md' ':!CLAUDE.local.md' ':!.husky')
 patch="$work/autofix.patch"
-git add -A
-# Whether Claude changed anything itself, after the replayed attempt.
+export GIT_INDEX_FILE="$work/index"
+git read-tree "$base"
+GIT_WORK_TREE="$checkout" git -C "$checkout" add -A
+# Whether Claude changed anything itself, after the replayed attempt: the
+# checkout's HEAD is the replayed attempt, if any, else base.sha.
+head=$(cat "$here/replay.sha" 2>/dev/null || echo "$base")
+[[ "$head" =~ ^[0-9a-f]{40}$ ]] || fail "bad replayed commit '$head'"
 own_change=yes
-if git diff --cached --quiet HEAD -- . "${skip[@]}"; then own_change=no; fi
+if git diff --cached --quiet "$head" -- . "${skip[@]}"; then own_change=no; fi
 git diff --cached --binary "$base" -- . "${skip[@]}" >"$patch"
 # Nothing published may hold a secret: not the summary, which is posted,
 # nor any line the change adds, which is pushed (issue #35).
 refuse_secrets "$summary"
 refuse_secrets "$(grep '^+' "$patch" || true)"
-git reset -q --hard
-git clean -fdq
 
 # No change: report back and stop.
 if [[ ! -s "$patch" ]]; then
@@ -150,8 +181,8 @@ if [[ "$target" == pr ]]; then
 fi
 
 # Check the patch applies to the commit Claude started from.
-git switch -q --detach "$base"
-git apply --check "$patch" || fail "the change does not apply to $base"
+git read-tree "$base"
+git apply --cached --check "$patch" || fail "the change does not apply to $base"
 
 # A replayed attempt that conflicted must have had its conflicts resolved.
 ! grep -qE '^\+(<<<<<<<|>>>>>>>)( |$)' "$patch" || fail "the change has conflict markers left in"
@@ -206,24 +237,23 @@ done <<<"$numstat"
 bot_name="claude[bot]"
 bot_email="209825114+claude[bot]@users.noreply.github.com"
 old_bot_email="41898282+github-actions[bot]@users.noreply.github.com"
+# Usage: commit <message>. The patch, as one commit on base.sha, in $new.
 commit() {
-  git apply --index "$patch"
-  git -c user.name="$bot_name" -c user.email="$bot_email" commit -q -m "$1"
+  git read-tree "$base"
+  git apply --cached "$patch"
+  new=$(GIT_AUTHOR_NAME="$bot_name" GIT_AUTHOR_EMAIL="$bot_email" \
+    GIT_COMMITTER_NAME="$bot_name" GIT_COMMITTER_EMAIL="$bot_email" \
+    git commit-tree "$(git write-tree)" -p "$base" -m "$1")
 }
-# Push with the token; the checkout keeps no credentials of its own.
-push() {
-  local auth
-  auth=$(printf 'x-access-token:%s' "$token" | base64 | tr -d '\n')
-  git -c http.extraheader="AUTHORIZATION: basic $auth" push -q "$@"
-}
+# Push with the token; the repository keeps no credentials of its own.
+push() { remote push -q "$@"; }
 
 if [[ "$target" == pr ]]; then
   # A PR: add one commit to its branch. The lease makes the push fail if the
   # branch moved since the check above.
-  git switch -q -C "$branch" "$base"
   commit "Apply changes requested by @$requester"
-  push --force-with-lease="$branch:$base" origin "$branch"
-  sha=$(git rev-parse --short HEAD)
+  push --force-with-lease="refs/heads/$branch:$base" origin "$new:refs/heads/$branch"
+  sha=$(git rev-parse --short "$new")
   gh pr comment "$number" --body "$summary
 
 Pushed $sha."
@@ -233,13 +263,19 @@ fi
 
 # An issue: the base must be on the default branch, and a fix that adds or
 # edits code must change a test file if test_paths are listed. Changes that
-# only touch docs or delete files need no test.
+# only touch docs or delete files need no test. Fetch the default branch and
+# the bot's branch, if any, as they are now; base.sha is what the bot has.
+git update-ref refs/mergatron/base "$base"
+branch="autofix/issue-$target_number"
+remote fetch -q origin "+refs/heads/$default:refs/remotes/origin/$default"
+if [[ -n "$(remote ls-remote origin "refs/heads/$branch")" ]]; then
+  remote fetch -q origin "+refs/heads/$branch:refs/remotes/origin/$branch"
+fi
 git merge-base --is-ancestor "$base" "origin/$default" || fail "$base is not on $default"
 [[ ${#test_paths[@]} -eq 0 || "$has_test" == true || "$has_code" == false ]] ||
   fail "no test changed; a code fix needs a regression test"
 
 # Don't overwrite commits someone else pushed to the bot's branch.
-branch="autofix/issue-$target_number"
 old=$(git rev-parse -q --verify "refs/remotes/origin/$branch" || true)
 if [[ -n "$old" ]]; then
   others=$(git log --format=%ae "origin/$default..$old" | grep -vxF -e "$bot_email" -e "$old_bot_email" || true)
@@ -248,11 +284,10 @@ fi
 
 # Commit on a fresh branch from the base. This also rebases the bot's
 # earlier attempt, if it was replayed, onto the current default branch.
-git switch -q -C "$branch" "$base"
 commit "Fix #$target_number: $title"
 
 # The same files as the branch already has: there is nothing to push.
-if [[ -n "$old" && "$(git rev-parse 'HEAD^{tree}')" == "$(git rev-parse "$old^{tree}")" ]]; then
+if [[ -n "$old" && "$(git rev-parse "$new^{tree}")" == "$(git rev-parse "$old^{tree}")" ]]; then
   gh issue comment "$number" --body "$summary
 
 No code changed."
@@ -263,8 +298,8 @@ fi
 
 # Push. The lease makes the push fail if the branch moved since the check
 # above.
-push --force-with-lease="$branch:$old" origin "$branch"
-sha=$(git rev-parse --short HEAD)
+push --force-with-lease="refs/heads/$branch:$old" origin "$new:refs/heads/$branch"
+sha=$(git rev-parse --short "$new")
 
 # Open a PR, or update the one already open for this branch. Only with
 # merge_own_fixes = yes is it ready to merge; otherwise it's a draft.

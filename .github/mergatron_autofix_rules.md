@@ -48,7 +48,9 @@ make CI pass.
 - **Issue:** add a regression test in the repo's test layout, then make the
   smallest fix. CI runs the test. A change that only touches docs
   (`docs_paths`) or only deletes files needs no test.
-- **Deleting a file:** use `git rm <path>`. It is the only way you can
+- **Git:** run it only through `mergatron_git.sh` in the gate folder your
+  prompt names: `mergatron_git.sh diff`, `status`, `log`, `blame`, `rm`.
+- **Deleting a file:** use `mergatron_git.sh rm <path>`. It is the only way you can
   delete; binary files can be deleted but never added or edited.
 - **PR:** do what was asked and nothing else.
 - **Earlier attempt:** your prompt says whether there is one. For an issue,
