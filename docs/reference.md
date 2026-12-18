@@ -18,8 +18,8 @@ it also runs without anyone asking.
 <tr><td><code>max_prs_per_run</code></td><td>Most PRs one sweep acts on (5)</td><td>✅ via <code>@claude sweep</code></td></tr>
 <tr><td><code>revisit</code></td><td>Also go back to PRs where the bot commented last and nothing happened since</td><td>✅ via <code>@claude sweep</code></td></tr>
 <tr><td rowspan="3"><code>@claude review</code></td><td></td><td>Do the same for one PR</td><td>✅ via <code>@claude sweep</code>, which reviews every PR; on its own when CI passes on the bot's own fix PR, and with its two options</td></tr>
-<tr><td><code>review_on_open</code></td><td>Review each PR as it opens or leaves draft</td><td>✅ on PR open (ultra-mayhem default) ⚠️</td></tr>
-<tr><td><code>review_on_push</code></td><td>Review a PR again on each push to it</td><td>✅ on each push (ultra-mayhem default) ⚠️</td></tr>
+<tr><td><code>review_on_open</code></td><td>Review each PR as it opens or leaves draft</td><td>✅ on PR open (<span class="m-u">ultra-mayhem</span> default) ⚠️</td></tr>
+<tr><td><code>review_on_push</code></td><td>Review a PR again on each push to it</td><td>✅ on each push (<span class="m-u">ultra-mayhem</span> default) ⚠️</td></tr>
 <tr><td rowspan="4"><code>@claude fix &lt;request&gt;</code></td><td></td><td>Commit a fix to a PR, or open a PR that fixes an issue</td><td>✅ only to retry a PR that <code>@claude fix</code> opened, when its CI fails</td></tr>
 <tr><td><code>autofix_prs</code>, <code>autofix_issues</code></td><td>Allow fixes on PRs, on issues</td><td>❌ settings only</td></tr>
 <tr><td><code>autofix_retries</code></td><td>Retry its own fix PR when CI fails, up to N times (3)</td><td>✅ on CI failing on the bot's PR</td></tr>
@@ -93,7 +93,7 @@ Every gate also refuses a malformed call or setting.
 
 Used by sweep and review. Refuses when:
 
-- the mode is conservative, or `merge = none`;
+- the mode is <span class="m-c">conservative</span>, or `merge = none`;
 - the PR is not open, is a draft, doesn't target the default branch, or has conflicts;
 - a reviewer requested changes;
 - it has a `review requested` or `do not merge` label, or its branch matches `block_branch`;
@@ -109,7 +109,7 @@ Used by sweep and review. Refuses when:
 Used by fix: commits to a PR's branch, or opens a fix PR for an issue.
 Refuses when:
 
-- the mode is conservative, or `autofix_prs` / `autofix_issues` is off for the target;
+- the mode is <span class="m-c">conservative</span>, or `autofix_prs` / `autofix_issues` is off for the target;
 - the target is not open;
 - the PR comes from a fork, its branch is the default branch, or it changed while the bot worked;
 - someone else pushed to the bot's fix branch;
