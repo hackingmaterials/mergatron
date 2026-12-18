@@ -20,10 +20,11 @@ it also runs without anyone asking.
 <tr><td rowspan="3"><code>@claude review</code></td><td></td><td>Do the same for one PR</td><td>✅ via <code>@claude sweep</code>, which reviews every PR; on its own when CI passes on the bot's own fix PR, and with its two options</td></tr>
 <tr><td><code>review_on_open</code></td><td>Review each PR as it opens or leaves draft</td><td>✅ on PR open (<span class="m-u">ultra-mayhem</span> default) ⚠️</td></tr>
 <tr><td><code>review_on_push</code></td><td>Review a PR again on each push to it</td><td>✅ on each push (<span class="m-u">ultra-mayhem</span> default) ⚠️</td></tr>
-<tr><td rowspan="4"><code>@claude fix &lt;request&gt;</code></td><td></td><td>Commit a fix to a PR, or open a PR that fixes an issue</td><td>✅ only to retry a PR that <code>@claude fix</code> opened, when its CI fails</td></tr>
+<tr><td rowspan="5"><code>@claude fix &lt;request&gt;</code></td><td></td><td>Commit a fix to a PR, or open a PR that fixes an issue</td><td>✅ to retry a PR that <code>@claude fix</code> opened, when its CI fails; on a schedule only with <code>scheduled_fix</code> (<span class="m-u">ultra-mayhem</span>)</td></tr>
 <tr><td><code>autofix_prs</code>, <code>autofix_issues</code></td><td>Allow fixes on PRs, on issues</td><td>❌ settings only</td></tr>
 <tr><td><code>autofix_retries</code></td><td>Retry its own fix PR when CI fails, up to N times (3)</td><td>✅ on CI failing on the bot's PR</td></tr>
 <tr><td><code>merge_own_fixes</code></td><td>Open fix PRs ready for review, and let the bot merge them</td><td>✅ via <code>@claude sweep</code> (the merge)</td></tr>
+<tr><td><code>scheduled_fix</code></td><td>Fix one open issue per run, unasked: one the scan opened, or a maintainer labelled <code>bot fix</code></td><td>✅ on the <code>cron</code> line in <code>workflows/mergatron_autofix.yml</code> (<span class="m-u">ultra-mayhem</span> only, on by default)</td></tr>
 <tr><td rowspan="2"><code>@claude scan &lt;focus&gt;</code></td><td></td><td>Read the repo and open issues for real problems</td><td>✅ on the <code>cron</code> line in <code>workflows/mergatron_scan.yml</code> (weekly)</td></tr>
 <tr><td><code>scan</code>, <code>scan_max_issues</code></td><td>Turn the scan on; most issues per scan (3)</td><td>✅ via the scan schedule</td></tr>
 <tr><td rowspan="2"><code>@claude &lt;question&gt;</code></td><td></td><td>Answer in one comment, and do nothing else</td><td>❌</td></tr>
@@ -34,6 +35,15 @@ it also runs without anyone asking.
 trigger, which GitHub blocks on public repositories until an Actions policy
 allows it; see [Setup](setup.md#2-install). Private repositories don't need
 this.
+
+<span class="important">`@claude fix` does not run on a schedule</span>, except
+`scheduled_fix` in <span class="m-u">ultra-mayhem</span>. In every other mode the fix bot changes code only
+when a maintainer asks, or to retry its own fix PR when CI fails. With
+`scheduled_fix`, each scheduled run fixes one open issue that the scan
+opened (`found by bot`) or a maintainer labelled `bot fix`, then labels it
+`fix attempted` so it isn't tried again; remove the label to retry. Fixing
+unasked means acting on text in issues, so it is limited to ultra-mayhem,
+which is for private repositories only.
 
 ## By mode
 
@@ -79,6 +89,7 @@ GitHub doesn't allow them, or they would let the bot get around its gates.
 | PR: close | never (rules) | ❌ | ❌ | ❌ | ❌ |
 | Run code or tests | never (workflow) | ❌ | ❌ | ❌ | ❌ |
 | Obey non-maintainers | never (workflow) | ❌ | ❌ | ❌ | ❌ |
+| Issue: fix unasked, on a schedule (`scheduled_fix`) | unasked code changes: safe only on private repos | ❌ | ❌ | ❌ | ✅ |
 
 ⚠️ Needs `pull_request_target` allowed on public repositories; see [Setup](setup.md#2-install).
 
