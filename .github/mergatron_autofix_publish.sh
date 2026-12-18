@@ -20,7 +20,11 @@ set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/mergatron_lib.sh"
-date >"$here/ran"
+# The workflow locks this script's folder (root-owned, read-only) before
+# Claude runs, so what the script writes goes in a folder of its own.
+work="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/mergatron-work"
+mkdir -p "$work"
+date >"$work/ran"
 
 # Who asked, about what: set by mergatron_autofix.yml, not by Claude.
 number="${NUMBER:-}"
@@ -98,12 +102,16 @@ rm -f .autofix_summary.md
 [[ -n "$summary" ]] || summary="The autofix bot left no summary; see the workflow run."
 skip=(':!.claude' ':!.claude-pr' ':!.claude.json' ':!.mcp.json' ':!.gitmodules' ':!.ripgreprc'
   ':!CLAUDE.md' ':!CLAUDE.local.md' ':!.husky')
-patch="$here/autofix.patch"
+patch="$work/autofix.patch"
 git add -A
 # Whether Claude changed anything itself, after the replayed attempt.
 own_change=yes
 if git diff --cached --quiet HEAD -- . "${skip[@]}"; then own_change=no; fi
 git diff --cached --binary "$base" -- . "${skip[@]}" >"$patch"
+# Nothing published may hold a secret: not the summary, which is posted,
+# nor any line the change adds, which is pushed (issue #35).
+refuse_secrets "$summary"
+refuse_secrets "$(grep '^+' "$patch" || true)"
 git reset -q --hard
 git clean -fdq
 
