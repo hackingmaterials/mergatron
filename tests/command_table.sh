@@ -127,7 +127,7 @@ started "$r mergatron.yml -R o/r --ref main -f requester=bob" "@claude sweep" wr
 started "$r mergatron.yml -R o/r --ref main -f pr=7 -f requester=bob" "@claude review" admin on true "${all[@]}"
 started "issue comment 7 -R o/r --body \`@claude review\` works on PRs only; #7 is an issue." \
   "@claude review" write on false "${all[@]}"
-started "$r mergatron_autofix.yml -R o/r --ref main -f number=7 -f requester=bob -f instructions=@claude fix it" \
+started "$r mergatron_autofix.yml -R o/r --ref main -f number=7 -f comment_id=1" \
   "@claude fix it" write on true "${all[@]}"
 started "issue comment 7 -R o/r --body \`@claude fix\` is off here: mode is mayhem, so the bot makes no changes." \
   "@claude fix it" write on true mergatron.yml
@@ -137,8 +137,52 @@ started "action=claude_answer" "@claude why?" write on false "${all[@]}"
 started "" "@claude fix it" read on true "${all[@]}"
 started "" "@claude why?" write off false "${all[@]}"
 started "" "@claude review" write off true "${all[@]}"
-started "$r mergatron_autofix.yml -R o/r --ref main -f number=7 -f requester=bob -f instructions=@claude fix" \
+started "$r mergatron_autofix.yml -R o/r --ref main -f number=7 -f comment_id=1" \
   "@claude fix" write off true "${all[@]}"
+
+# Every workflow the command job starts runs as github-actions[bot], which
+# Claude's action refuses unless it is in allowed_bots.
+for w in mergatron.yml mergatron_autofix.yml mergatron_scan.yml; do
+  grep -qE 'allowed_bots: "([^"]*,)?github-actions\[bot\]' $t/$w || bad "$w doesn't let the command job's runs through"
+done
+
+# Autofix takes who asked and the instructions from the comment itself,
+# never from what the workflow that started it says.
+if grep -q 'inputs.requester' $t/mergatron_autofix.yml; then bad "autofix trusts inputs.requester"; fi
+awk '/^      - name: Check requester is a maintainer/ { s = 1 } s && /^        run: \|/ { r = 1; next } r && /^      [^ ]/ { exit } r' \
+  $t/mergatron_autofix.yml | sed 's/^          //' >"$tmp/who.sh"
+cat >"$tmp/bin/gh" <<'EOF'
+#!/usr/bin/env bash
+case "$*" in
+  *issues/comments/*) cat "$STUB_COMMENT" ;;
+  *collaborators/alice/*) echo write ;;
+  *collaborators/*) echo read ;;
+  *) echo "unexpected: gh $*" >&2; exit 1 ;;
+esac
+EOF
+# Usage: who <actor> <comment JSON> [typed instructions]; prints the requester, or "stopped".
+who() {
+  printf '%s' "$2" >"$tmp/comment.json"
+  : >"$tmp/env"
+  : >"$tmp/out"
+  if (cd "$tmp" && PATH="$tmp/bin:$PATH" STUB_COMMENT="$tmp/comment.json" GITHUB_ENV="$tmp/env" GITHUB_OUTPUT="$tmp/out" \
+    NUMBER=7 REPO=o/r ACTOR="$1" COMMENT_ID=55 TYPED="${3-}" bash -e "$tmp/who.sh" >/dev/null 2>&1); then
+    sed -n 's/^REQUESTER=//p' "$tmp/env"
+  else
+    echo stopped
+  fi
+}
+now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+cj() { printf '{"issue_url":"https://api.github.com/repos/o/r/issues/%s","user":{"login":"%s","type":"%s"},"created_at":"%s","body":"@claude fix it"}' "$@"; }
+gha="github-actions[bot]"
+[[ "$(who "$gha" "$(cj 7 alice User "$now")")" == alice ]] || bad "autofix didn't take the requester from the comment"
+grep -q '^@claude fix it$' "$tmp/out" || bad "autofix didn't take the instructions from the comment"
+[[ "$(who "$gha" "$(cj 7 mallory User "$now")")" == stopped ]] || bad "autofix ran for a non-maintainer's comment"
+[[ "$(who "$gha" "$(cj 8 alice User "$now")")" == stopped ]] || bad "autofix ran for a comment on another issue"
+[[ "$(who "$gha" "$(cj 7 alice Bot "$now")")" == stopped ]] || bad "autofix ran for a bot's comment"
+[[ "$(who "$gha" "$(cj 7 alice User 2020-01-01T00:00:00Z)")" == stopped ]] || bad "autofix ran for an old comment"
+[[ "$(who alice "" "do it")" == alice ]] || bad "a maintainer's run by hand didn't go on"
+[[ "$(who mallory "" "do it")" == stopped ]] || bad "a non-maintainer's run by hand went on"
 
 # The triage job names its action for each way it starts.
 awk '/^      - name: Decide whether to run/ { s = 1 } s && /^        run: \|/ { r = 1; next } r && /^      [^ ]/ { exit } r' \

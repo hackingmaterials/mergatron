@@ -60,6 +60,10 @@ jobs:
         if: steps.settings.outputs.run == 'true'
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          # The action refuses runs started by a bot unless it is listed here.
+          # "@claude scan" starts this workflow from the command job in
+          # mergatron.yml, as github-actions[bot].
+          allowed_bots: "github-actions[bot]"
           prompt: |
             You are the scan bot for ${{ github.repository }}.
 
