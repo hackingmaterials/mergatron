@@ -33,10 +33,9 @@ made() {
   grep -qx "revisit = $1" "$conf" || fail "$what: mergatron.conf doesn't say 'revisit = $1'"
   grep -qx "review_on_open = $2" "$conf" || fail "$what: mergatron.conf doesn't say 'review_on_open = $2'"
   grep -qx "review_on_push = $3" "$conf" || fail "$what: mergatron.conf doesn't say 'review_on_push = $3'"
-  grep -qx "revisit = $1" "$prefs" || fail "$what: MY_PREFERENCES.md doesn't save 'revisit = $1'"
-  # The two reviews are saved only if given, so a new mode sets them.
+  # These are saved only if given, so a new mode sets them.
   local opt
-  for opt in review-on-open review-on-push; do
+  for opt in revisit review-on-open review-on-push; do
     if [[ " ${args[*]-} " == *" --$opt "* ]]; then
       grep -qx "$opt = .*" "$prefs" || fail "$what: MY_PREFERENCES.md doesn't save --$opt"
     elif grep -q "^$opt = " "$prefs"; then
@@ -76,8 +75,20 @@ made --revisit on --review-on-push on -- on off on yes 'synchronize'
 made --cron never -- off off off no none
 # Off by default even in mayhem; on by default in ultra-mayhem, unless asked.
 made --mode mayhem -- off off off yes none
-made --mode ultra-mayhem -- off on on yes 'opened, ready_for_review, synchronize'
-made --mode ultra-mayhem --review-on-push off -- off on off yes 'opened, ready_for_review'
+made --mode ultra-mayhem -- on on on yes 'opened, ready_for_review, synchronize'
+made --mode ultra-mayhem --review-on-push off -- on on off yes 'opened, ready_for_review'
+made --mode ultra-mayhem --revisit off -- off on on yes 'opened, ready_for_review, synchronize'
+# Ultra-mayhem unprotects packaging, build, and license files, but never
+# the bots' own files, agent instructions, or secrets.
+setup --repo "$repo" --mode ultra-mayhem --maintainer @alice
+for p in setup.py 'Dockerfile*' 'LICENSE*' pyproject.toml; do
+  if grep -qxF "protected = $p" "$conf"; then fail "ultra-mayhem still protects $p"; fi
+done
+for p in '.github/workflows/*' '.github/mergatron*' '*CLAUDE.md' '*.env*' '*.pkl'; do
+  grep -qxF "protected = $p" "$conf" || fail "ultra-mayhem stopped protecting $p"
+done
+setup --repo "$repo" --mode mayhem --maintainer @alice
+grep -qxF 'protected = setup.py' "$conf" || fail "mayhem stopped protecting setup.py"
 made --cron never --review-on-open on -- off on off no 'opened, ready_for_review'
 for bad in "--revisit yes" "--review-on-open always" "--annoyance cron"; do
   # shellcheck disable=SC2086
@@ -97,8 +108,8 @@ done
   source github-template/mergatron_lib.sh
   printf 'mode = ultra-mayhem\n' >"$tmp/ultra.conf"
   load_conf "$tmp/ultra.conf"
-  [[ "$revisit $review_on_open $review_on_push $merge_own_fixes ${merge_kinds[*]}" == "off on on yes docs deps tested reviewed" ]]
-) || fail "ultra-mayhem isn't mayhem with reviews on open and push"
+  [[ "$revisit $review_on_open $review_on_push $merge_own_fixes ${merge_kinds[*]}" == "on on on yes docs deps tested reviewed" ]]
+) || fail "ultra-mayhem isn't mayhem with reviews on open and push and revisits"
 (
   source github-template/mergatron_lib.sh
   printf 'mode = ultra-mayhem\nreview_on_open = off\n' >"$tmp/ultra2.conf"

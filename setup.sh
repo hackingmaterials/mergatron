@@ -29,7 +29,8 @@
 #   --max-prs N             PRs each sweep may act on [5]
 #   --mentions on|off       maintainers can tag "@claude" on issues and PRs [on]
 #   --revisit on|off        a sweep also goes back to PRs where the bot was
-#                           the last to comment [off]
+#                           the last to comment [on in ultra-mayhem, else
+#                           off]
 #   --review-on-open on|off review each PR when it opens or leaves draft [on
 #                           in ultra-mayhem, else off]
 #   --review-on-push on|off review a PR again on each push to it [on in
@@ -52,6 +53,8 @@
 #                           except workflows and their own files [yes in
 #                           mayhem and ultra-mayhem, else no]
 #   --pip-tools             add the weekly pip-tools dependency upgrade workflow
+#   --deps-cron WHEN        how often it opens the upgrade PR, as --cron
+#                           [Mondays at 8:00 UTC]
 #   --allow-no-ci           let the bot merge on its own review if the repo
 #                           has no CI at all (ignored once it has any CI)
 #
@@ -63,8 +66,10 @@
 #                 PRs. Never merges its own work.
 #   mayhem        Also merges anything that passes CI and its review, its
 #                 own fixes included, and scans the repo for issues.
-#   ultra-mayhem  Mayhem, and also reviews each PR as it opens and on each
-#                 push.
+#   ultra-mayhem  Everything it safely can: mayhem, plus reviews on PR open
+#                 and push, revisits, merges of packaging, build, and
+#                 license files, and fixes that add dependencies. For
+#                 private repositories only.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -124,6 +129,7 @@ read_prefs() {
       ci-workflow) ci_workflows+=("$value") ;;
       scan) scan="$value" ;;
       scan-cron) scan_cron="$value" ;;
+      deps-cron) deps_cron="$value" ;;
       max-issues) max_issues="$value" ;;
       edit-github) edit_github="$value" ;;
       *) die "unknown option '$key' in $file" ;;
@@ -183,7 +189,7 @@ mode=conservative
 cron=weekdays
 max_prs=5
 mentions=on
-revisit=off
+revisit=""
 review_on_open=""
 review_on_push=""
 autofix=on
@@ -194,6 +200,7 @@ scan_cron=weekly
 max_issues=3
 edit_github=""
 pip_tools=false
+deps_cron="0 8 * * 1"
 allow_no_ci=no
 repo=""
 maintainers=()
@@ -243,6 +250,7 @@ while [[ $# -gt 0 ]]; do
     --max-issues) need "$@"; max_issues="$2"; shift 2 ;;
     --edit-github) need "$@"; edit_github="$2"; shift 2 ;;
     --pip-tools) pip_tools=true; shift ;;
+    --deps-cron) need "$@"; deps_cron="$2"; shift 2 ;;
     --allow-no-ci) allow_no_ci=yes; shift ;;
     --repo) need "$@"; repo="$2"; shift 2 ;;
     -h | --help) usage ;;
@@ -283,17 +291,19 @@ when_for() {
   esac
 }
 cron_expr=$(cron_for --cron "$cron")
-[[ "$revisit" =~ ^(on|off)$ ]] || die "--revisit must be on or off"
-# Reviews on open and push are off by default, even in mayhem; ultra-mayhem
-# turns them on. Saved only if given, so a new mode sets them.
+# Reviews on open and push, and revisits, are off by default, even in
+# mayhem; ultra-mayhem turns them on. Saved only if given, so a new mode
+# sets them.
+revisit_asked="$revisit"
 review_on_open_asked="$review_on_open"
 review_on_push_asked="$review_on_push"
-for k in review_on_open review_on_push; do
+for k in revisit review_on_open review_on_push; do
   if [[ -z "${!k}" ]]; then
     printf -v "$k" off
     [[ "$mode" != ultra-mayhem ]] || printf -v "$k" on
   fi
 done
+[[ "$revisit" =~ ^(on|off)$ ]] || die "--revisit must be on or off"
 [[ "$review_on_open" =~ ^(on|off)$ ]] || die "--review-on-open must be on or off"
 [[ "$review_on_push" =~ ^(on|off)$ ]] || die "--review-on-push must be on or off"
 scan_asked="$scan"
@@ -304,6 +314,7 @@ fi
 [[ "$scan" =~ ^(on|off)$ ]] || die "--scan must be on or off"
 [[ "$max_issues" =~ ^[1-9][0-9]*$ ]] || die "--max-issues must be a whole number above 0"
 scan_cron_expr=$(cron_for --scan-cron "$scan_cron")
+deps_cron_expr=$(cron_for --deps-cron "$deps_cron")
 # The values as asked, before the
 # mode and the repo change them, for MY_PREFERENCES.md.
 autofix_asked="$autofix"
@@ -439,9 +450,28 @@ if [[ "$scan" == on ]]; then
     set_line workflows/mergatron_scan.yml "    - cron: " "    - cron: \"$scan_cron_expr\""
   fi
 fi
+if [[ "$pip_tools" == true ]]; then
+  if [[ -z "$deps_cron_expr" ]]; then
+    drop_line workflows/upgrade-dependencies.yml "  schedule:"
+    drop_line workflows/upgrade-dependencies.yml "    # Runs every Monday"
+    drop_line workflows/upgrade-dependencies.yml "    - cron: "
+  else
+    set_line workflows/upgrade-dependencies.yml "    # Runs every Monday" "    # When it runs (UTC); set with setup.sh --deps-cron."
+    set_line workflows/upgrade-dependencies.yml "    - cron: " "    - cron: \"$deps_cron_expr\""
+  fi
+fi
 # In a mayhem mode, or when the bot may open PRs, it may edit pyproject.toml.
 # (Conservative already turned autofix off above.)
 if [[ "$mode" =~ mayhem$ || "$autofix" == on ]]; then drop_line "$conf" "protected = pyproject.toml"; fi
+# Ultra-mayhem: packaging, build, and license files aren't protected. The
+# bots' own workflows, rules, and gates, agent instructions, secrets, and
+# binary data stay protected in every mode.
+if [[ "$mode" == ultra-mayhem ]]; then
+  for p in .pre-commit-config.yaml setup.py setup.cfg MANIFEST.in "environment*.yml" "Dockerfile*" \
+    "LICENSE*" "CITATION*" "SECURITY*"; do
+    drop_line "$conf" "protected = $p"
+  done
+fi
 # The bots may change .github/, except its workflows and their own files.
 if [[ "$edit_github" == yes ]]; then drop_line "$conf" "protected = .github/*"; fi
 
@@ -519,7 +549,8 @@ options="$options"$'\n'"autofix-retries = $retries_asked"
 for w in ${ci_asked[@]+"${ci_asked[@]}"}; do options="$options"$'\n'"ci-workflow = $w"; done
 if [[ -n "$scan_asked" ]]; then options="$options"$'\n'"scan = $scan_asked"; fi
 options="$options"$'\n'"scan-cron = $scan_cron"$'\n'"max-issues = $max_issues"
-options="$options"$'\n'"revisit = $revisit"
+if [[ "$pip_tools" == true ]]; then options="$options"$'\n'"deps-cron = $deps_cron"; fi
+if [[ -n "$revisit_asked" ]]; then options="$options"$'\n'"revisit = $revisit_asked"; fi
 if [[ -n "$review_on_open_asked" ]]; then options="$options"$'\n'"review-on-open = $review_on_open_asked"; fi
 if [[ -n "$review_on_push_asked" ]]; then options="$options"$'\n'"review-on-push = $review_on_push_asked"; fi
 if [[ -n "$edit_github_asked" ]]; then options="$options"$'\n'"edit-github = $edit_github_asked"; fi
@@ -627,6 +658,9 @@ if [[ "$scan" == on ]]; then
 else
   field "Scan, open issues" "off"
 fi
+if [[ "$pip_tools" == true ]]; then
+  field "Upgrade deps PR" "$(when_for "$deps_cron")"
+fi
 field "Escalates to" "${maintainers[0]}$me_note"
 if [[ ${#maintainers[@]} -gt 1 ]]; then field "Other maintainers" "$others"; fi
 
@@ -636,6 +670,9 @@ cat <<'EOF'
   |-------------------------------------------------------|--------------|--------------|------------|--------------|
   | Review PRs: comment, label, escalate                  | yes          | yes          | yes        | yes          |
   | Review each PR when it opens and on each push         | no           | no           | no         | yes          |
+  | Revisit PRs it acted on last                          | no           | no           | no         | yes          |
+  | Merge packaging, build, and license files             | no           | no           | no         | yes          |
+  | Add dependencies in fixes                             | no           | no           | no         | yes          |
   | Merge docs, dependency upgrades, small tested changes | no           | yes          | yes        | yes          |
   | Merge anything that passes CI and review              | no           | no           | yes        | yes          |
   | "@claude fix" on an issue opens a PR                  | no           | yes, a draft | yes, ready | yes, ready   |
