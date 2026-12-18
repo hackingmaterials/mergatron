@@ -29,7 +29,7 @@ Every setting can be changed afterwards in `mergatron.conf`.
 
 ## How it works
 
-`setup.sh` writes four kinds of file into `.github/`:
+`setup.sh` writes five kinds of file into `.github/`:
 
 | File | Purpose |
 |---|---|
@@ -37,6 +37,7 @@ Every setting can be changed afterwards in `mergatron.conf`.
 | `mergatron_*.sh` | Gate scripts. They are the bot's only way to merge, commit, comment, label, or open issues, and each refuses what the mode and settings don't allow. |
 | `mergatron_rules.md` and the other `*_rules.md` | What the bot should do: when to act, what to check, how to write. |
 | `mergatron.conf` | The mode and every setting the gates enforce. |
+| `MY_PREFERENCES.md` | <span class="note">Every choice made during setup</span>: the setup options, your answers, and any customizations. Updates regenerate the files from it, so keep it in the repository. To change anything, edit it or ask your agent to customize the existing setup. |
 
 <span class="note">The rules decide what the bot tries; the gates decide what it can do.</span>
 A gate refusal cannot be talked around, because the gate is a
