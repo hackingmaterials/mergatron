@@ -178,6 +178,7 @@ under it, word for word. Do this even if they already named a mode.
 > | Revisit PRs where its own comment is the latest | no | no | no | yes |
 > | Merge packaging, build, and license files (`setup.py`, `Dockerfile*`, `LICENSE*`, ...) | no | no | no | yes |
 > | Add dependencies when a fix needs them | no | no | no | yes |
+> | Fix issues unasked, on a schedule: ones the scan opened or a maintainer labelled "bot fix" | no | no | no | yes |
 > | Always escalate security and cost risks, protected files, domain risk areas | yes | yes | yes | yes |
 >
 > **Use ultra-mayhem only on private repositories.**
@@ -229,12 +230,16 @@ per message, in order, each with the chosen mode's default named as such:
    settings table below (MODE default: weekly, Mondays at 9am Pacific).
 4. **Scan guidance**, only in mayhem and ultra-mayhem: the scan guidance
    question below (MODE default: none).
+5. **Fix schedule**, only in ultra-mayhem: how often the bot fixes one
+   labelled issue unasked, with the same choices as the sweep, or never
+   (ultra-mayhem default: weekdays at 9am Pacific). Pass it as
+   `--fix-cron`; for never, pass `--scheduled-fix off`.
 
 Skip everything else in this step: questions 0-7, the other settings,
 auto-adjust (treat it as no), the style questions, and the custom
 guidance. In step 2, pass only `--mode`, `--maintainer`, `--cron`, and in
 a mode that scans, `--scan-cron` and `--scan-guidance` if they gave
-guidance. Skip step 3.
+guidance, and in ultra-mayhem, `--fix-cron` or `--scheduled-fix off`. Skip step 3.
 
 Then, after `setup.sh` runs, show the person the "Setup options" block of
 `output/REPO/.github/MY_PREFERENCES.md` and ask:
@@ -676,6 +681,7 @@ mode, which never merges or commits.
 | No "@claude fix" on PRs, or on issues | `autofix_prs = off`, `autofix_issues = off`. With both off, delete the autofix files. |
 | The bot to merge its own issue-fix PRs, or not | `merge_own_fixes = yes` or `no` |
 | The bot to retry its own fix PRs more or fewer times when CI fails, or never | `autofix_retries = N`; 0 = never. To turn retries on when they are 0, rerun `setup.sh` with `--autofix-retries N` instead: it also adds the `workflow_run` triggers they need. |
+| The bot to fix labelled issues unasked on a schedule, or to stop (ultra-mayhem only) | `scheduled_fix = on` or `off`; the schedule is the `cron` line in `.github/workflows/mergatron_autofix.yml`. To turn it on when that workflow has no schedule, rerun `setup.sh` with `--scheduled-fix on`. Other modes ignore it. |
 | The bot to scan the repo and open issues, or to stop | `scan = on` or `off`. To turn it on when the scan files don't exist, rerun `setup.sh` with `--scan on`. |
 | The bot to scan more or less often, or open more or fewer issues | The `cron` line in `.github/workflows/mergatron_scan.yml`; `scan_max_issues`. It can also be run by hand from the Actions tab, with an optional focus. |
 | The bot kept away from more files | More `protected` patterns |
