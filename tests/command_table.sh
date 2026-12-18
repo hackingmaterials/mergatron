@@ -58,7 +58,7 @@ text_is "see @claude scan units" "units"
 triggers() { awk '/^on:/ { s = 1; next } s && /^[^ #]/ { exit } s && /^  [a-z_]+:/ { sub(/:.*/, ""); sub(/^  /, ""); print }' "$1" | sort | tr '\n' ' '; }
 [[ "$(triggers $t/mergatron.yml)" == "issue_comment pull_request_target schedule workflow_dispatch workflow_run " ]] ||
   bad "mergatron.yml triggers: $(triggers $t/mergatron.yml)"
-[[ "$(triggers $t/mergatron_autofix.yml)" == "workflow_dispatch workflow_run " ]] ||
+[[ "$(triggers $t/mergatron_autofix.yml)" == "schedule workflow_dispatch workflow_run " ]] ||
   bad "mergatron_autofix.yml triggers: $(triggers $t/mergatron_autofix.yml)"
 [[ "$(triggers $t/mergatron_scan.yml)" == "schedule workflow_dispatch " ]] ||
   bad "mergatron_scan.yml triggers: $(triggers $t/mergatron_scan.yml)"

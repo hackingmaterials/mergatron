@@ -37,6 +37,10 @@
 #                           ultra-mayhem, else off]
 #                           On a public repository, GitHub blocks the trigger
 #                           these two need until an Actions policy allows it.
+#   --scheduled-fix on|off  ultra-mayhem only: fix one issue the scan opened
+#                           or a maintainer labelled "bot fix" per run,
+#                           unasked [on in ultra-mayhem]
+#   --fix-cron WHEN         when the scheduled fix runs, as --cron [weekdays]
 #   --no-autofix            no "@claude fix" in normal or a mayhem mode
 #   --autofix-retries N     when CI fails on the bot's own issue-fix PR, fix
 #                           it again up to N times, then hand it to a person;
@@ -117,6 +121,8 @@ read_prefs() {
       revisit) revisit="$value" ;;
       review-on-open) review_on_open="$value" ;;
       review-on-push) review_on_push="$value" ;;
+      scheduled-fix) scheduled_fix="$value" ;;
+      fix-cron) fix_cron="$value" ;;
       autofix)
         [[ "$value" =~ ^(on|off)$ ]] || die "$file: autofix must be on or off"
         autofix="$value" ;;
@@ -195,6 +201,8 @@ mentions=on
 revisit=""
 review_on_open=""
 review_on_push=""
+scheduled_fix=""
+fix_cron=weekdays
 autofix=on
 retries=3
 ci_workflows=()
@@ -239,6 +247,8 @@ while [[ $# -gt 0 ]]; do
     --revisit) need "$@"; revisit="$2"; shift 2 ;;
     --review-on-open) need "$@"; review_on_open="$2"; shift 2 ;;
     --review-on-push) need "$@"; review_on_push="$2"; shift 2 ;;
+    --scheduled-fix) need "$@"; scheduled_fix="$2"; shift 2 ;;
+    --fix-cron) need "$@"; fix_cron="$2"; shift 2 ;;
     --no-autofix) autofix=off; shift ;;
     --autofix-retries) need "$@"; retries="$2"; shift 2 ;;
     --ci-workflow)
@@ -311,6 +321,17 @@ done
 [[ "$revisit" =~ ^(on|off)$ ]] || die "--revisit must be on or off"
 [[ "$review_on_open" =~ ^(on|off)$ ]] || die "--review-on-open must be on or off"
 [[ "$review_on_push" =~ ^(on|off)$ ]] || die "--review-on-push must be on or off"
+# Fixing unasked, on a schedule, is for ultra-mayhem only, and on there by
+# default. Saved only if given, so a new mode sets it.
+scheduled_fix_asked="$scheduled_fix"
+if [[ -z "$scheduled_fix" ]]; then
+  scheduled_fix=off
+  [[ "$mode" != ultra-mayhem || "$autofix" == off ]] || scheduled_fix=on
+fi
+[[ "$scheduled_fix" =~ ^(on|off)$ ]] || die "--scheduled-fix must be on or off"
+[[ "$scheduled_fix" == off || "$mode" == ultra-mayhem ]] || die "--scheduled-fix on needs --mode ultra-mayhem"
+[[ "$scheduled_fix" == off || "$autofix" == on ]] || die "--scheduled-fix on needs \"@claude fix\" (not --no-autofix)"
+fix_cron_expr=$(cron_for --fix-cron "$fix_cron")
 scan_asked="$scan"
 if [[ -z "$scan" ]]; then
   scan=off
@@ -384,7 +405,7 @@ if [[ "$retries" -gt 0 && ${#ci_workflows[@]} -eq 0 ]]; then
 fi
 
 # Choose the files for the mode.
-files=(mergatron_rules.md mergatron.conf mergatron_lib.sh mergatron_comment.sh mergatron_label.sh workflows/mergatron.yml)
+files=(mergatron_rules.md mergatron.conf mergatron_lib.sh mergatron_git.sh mergatron_comment.sh mergatron_label.sh workflows/mergatron.yml)
 if [[ "$mode" != conservative ]]; then
   files+=(mergatron_guard.sh)
   if [[ "$autofix" == on ]]; then
@@ -431,7 +452,7 @@ fi
 mkdir -p "$out/workflows"
 cd "$out"
 for f in "${files[@]}"; do cp "$src/$f" "$f"; done
-for f in mergatron_comment.sh mergatron_label.sh mergatron_guard.sh mergatron_autofix_publish.sh mergatron_issue.sh; do
+for f in mergatron_git.sh mergatron_comment.sh mergatron_label.sh mergatron_guard.sh mergatron_autofix_publish.sh mergatron_issue.sh; do
   if [[ -f "$f" ]]; then chmod +x "$f"; fi
 done
 
@@ -443,6 +464,7 @@ set_line "$conf" "mentions = " "mentions = $mentions"
 set_line "$conf" "revisit = " "revisit = $revisit"
 set_line "$conf" "review_on_open = " "review_on_open = $review_on_open"
 set_line "$conf" "review_on_push = " "review_on_push = $review_on_push"
+set_line "$conf" "scheduled_fix = " "scheduled_fix = $scheduled_fix"
 set_line "$conf" "allow_no_ci = " "allow_no_ci = $allow_no_ci"
 if [[ "$mode" != conservative && "$autofix" == off ]]; then set_line "$conf" "# autofix = off" "autofix = off"; fi
 set_line "$conf" "autofix_retries = " "autofix_retries = $retries"
@@ -458,6 +480,13 @@ if [[ "$scan" == on ]]; then
 fi
 if [[ "$scan" == on ]]; then
   set_text mergatron_scan_rules.md "{{SCAN_GUIDANCE}}" "${scan_guidance:-None given.}"
+fi
+if [[ -f workflows/mergatron_autofix.yml ]]; then
+  if [[ "$scheduled_fix" == on && -n "$fix_cron_expr" ]]; then
+    set_line workflows/mergatron_autofix.yml "    - cron: " "    - cron: \"$fix_cron_expr\""
+  else
+    drop_block workflows/mergatron_autofix.yml "  # Ultra-mayhem's scheduled fix" "    - cron: "
+  fi
 fi
 if [[ "$pip_tools" == true ]]; then
   if [[ -z "$deps_cron_expr" ]]; then
@@ -563,6 +592,8 @@ if [[ -n "$scan_guidance" ]]; then options="$options"$'\n'"scan-guidance = $scan
 if [[ -n "$revisit_asked" ]]; then options="$options"$'\n'"revisit = $revisit_asked"; fi
 if [[ -n "$review_on_open_asked" ]]; then options="$options"$'\n'"review-on-open = $review_on_open_asked"; fi
 if [[ -n "$review_on_push_asked" ]]; then options="$options"$'\n'"review-on-push = $review_on_push_asked"; fi
+if [[ -n "$scheduled_fix_asked" ]]; then options="$options"$'\n'"scheduled-fix = $scheduled_fix_asked"; fi
+if [[ "$mode" == ultra-mayhem ]]; then options="$options"$'\n'"fix-cron = $fix_cron"; fi
 if [[ -n "$edit_github_asked" ]]; then options="$options"$'\n'"edit-github = $edit_github_asked"; fi
 file_list=""
 for f in "${files[@]}"; do file_list="$file_list${file_list:+$'\n'}- \`$f\`"; done
@@ -584,7 +615,7 @@ if [[ -n "$prefs_custom" ]]; then
   # quote when they describe a change.
   if ! grep -qx 'Nothing recorded yet.' <<<"$prefs_custom"; then has_custom=true; fi
 fi
-for f in mergatron_lib.sh mergatron_comment.sh mergatron_label.sh mergatron_guard.sh mergatron_autofix_publish.sh mergatron_issue.sh; do
+for f in mergatron_lib.sh mergatron_git.sh mergatron_comment.sh mergatron_label.sh mergatron_guard.sh mergatron_autofix_publish.sh mergatron_issue.sh; do
   if [[ -f "$f" ]]; then bash -n "$f" || die "syntax error in $f"; fi
 done
 expected="$mode"
@@ -650,6 +681,11 @@ field '"@claude" mentions' "$mentions"
 field "Revisit PRs it acted on last" "$revisit"
 field "Review PRs when they open" "$review_on_open"
 field "Review PRs on each push" "$review_on_push"
+if [[ "$scheduled_fix" == on && -n "$fix_cron_expr" ]]; then
+  field "Fix issues unasked" "$(when_for "$fix_cron"), one labelled issue each"
+else
+  field "Fix issues unasked" "off"
+fi
 if [[ "$mode" != conservative ]]; then
   field '"@claude fix"' "$autofix"
   if [[ "$autofix" == on ]]; then
@@ -683,6 +719,7 @@ cat <<'EOF'
   | Revisit PRs it acted on last                          | no           | no           | no         | yes          |
   | Merge packaging, build, and license files             | no           | no           | no         | yes          |
   | Add dependencies in fixes                             | no           | no           | no         | yes          |
+  | Fix labelled issues unasked, on a schedule            | no           | no           | no         | yes          |
   | Merge docs, dependency upgrades, small tested changes | no           | yes          | yes        | yes          |
   | Merge anything that passes CI and review              | no           | no           | yes        | yes          |
   | "@claude fix" on an issue opens a PR                  | no           | yes, a draft | yes, ready | yes, ready   |

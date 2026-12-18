@@ -81,7 +81,8 @@ publish() {
   local d="$tmp/$1"
   echo "Summary." >"$d/work/.autofix_summary.md"
   (cd "$d/work" && NUMBER=7 REQUESTER=someone GH_TOKEN=x GH_LOG="$d/gh.log" STUB_HEAD="${2:-$(head_of "$1")}" \
-    STUB_LIST="${3:-}" PATH="$tmp/bin:$PATH" bash "$d/gate/mergatron_autofix_publish.sh" 2>&1) || true
+    STUB_LIST="${3:-}" PATH="$tmp/bin:$PATH" GITHUB_SERVER_URL="file://$tmp" GITHUB_REPOSITORY="$1/origin.git" \
+    RUNNER_TEMP="$d" bash "$d/gate/mergatron_autofix_publish.sh" 2>&1) || true
 }
 copy() { git -C "$tmp/$1/origin.git" "${@:2}"; }
 

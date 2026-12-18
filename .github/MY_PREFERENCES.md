@@ -1,6 +1,6 @@
 # Mergatron preferences for hackingmaterials/mergatron
 
-Made by `setup.sh` in mergatron at commit `eaeb2d9`.
+Made by `setup.sh` in mergatron at commit `efb4e29`.
 
 Keep this file in the repository's `.github/`, with the other mergatron
 files. When mergatron changes, it makes new files from these
@@ -46,6 +46,7 @@ over these doesn't remove the ones an update no longer makes, so
 - `mergatron_rules.md`
 - `mergatron.conf`
 - `mergatron_lib.sh`
+- `mergatron_git.sh`
 - `mergatron_comment.sh`
 - `mergatron_label.sh`
 - `workflows/mergatron.yml`
