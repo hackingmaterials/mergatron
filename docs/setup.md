@@ -15,8 +15,8 @@ Read CUSTOMIZE.md and walk me through setting up mergatron for
 hackingmaterials/my_repo
 ```
 
-It asks you to choose a mode: conservative, normal, mayhem, ultra-mayhem
-(private repositories only), or custom.
+It asks you to choose a mode: <span class="m-c">conservative</span>, <span class="m-n">normal</span>, <span class="m-m">mayhem</span>, <span class="m-u">ultra-mayhem</span>
+(<span class="important">private repositories only</span>), or custom.
 
 - A preset mode asks only who maintains the repo, when to sweep, and, in
   modes that scan, when to scan and any guidance for the scan. Each default
@@ -50,7 +50,7 @@ so an update can make them again.
 ## 2. Install
 
 1. Copy `output/REPO/.github/` into the repository's `.github/` and merge
-   to `main`. Nothing runs until it is on the default branch. Keep
+   to `main`. <span class="important">Nothing runs until it is on the default branch.</span> Keep
    `MY_PREFERENCES.md` with the rest.
 2. Set the API key: `gh secret set ANTHROPIC_API_KEY -R OWNER/REPO`. To bill
    a Claude subscription instead, set `CLAUDE_CODE_OAUTH_TOKEN` to the token
@@ -62,8 +62,8 @@ To choose a model, add `--model <id>` to `claude_args` in the bot's
 workflow.
 
 **`review_on_open` and `review_on_push`** (on by default in ultra-mayhem)
-use the `pull_request_target` trigger, which GitHub blocks on public
-repositories. Until it is allowed, each PR open or push starts a run that
+use the `pull_request_target` trigger, which <span class="important">GitHub blocks on public
+repositories</span>. Until it is allowed, each PR open or push starts a run that
 fails at startup. To allow it: Settings → Actions → Policies → new policy;
 enforcement active (not Evaluate); target
 `.github/workflows/mergatron.yml`; under Restrict events allow

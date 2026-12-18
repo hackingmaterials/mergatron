@@ -20,3 +20,20 @@
 .md-typeset td[rowspan] { vertical-align: middle; }
 .md-typeset td code { white-space: nowrap; }
 .md-typeset ul li { margin-bottom: 0.15em; }
+
+/* Mode colors, as in the README, and important text. */
+.m-c, .m-n, .m-m, .m-u { white-space: nowrap; }
+.m-c { color: #3fb950; font-weight: 700; }
+.m-n { color: #d29922; font-weight: 700; }
+.m-m { color: #f85149; font-weight: 700; }
+.m-u { color: #d2a8ff; font-weight: 700; }
+[data-md-color-scheme="default"] .m-c { color: #1a7f37; }
+[data-md-color-scheme="default"] .m-n { color: #9a6700; }
+[data-md-color-scheme="default"] .m-m { color: #cf222e; }
+[data-md-color-scheme="default"] .m-u { color: #8250df; }
+.md-typeset .important { color: #f85149; font-weight: 700; }
+[data-md-color-scheme="default"] .md-typeset .important { color: #cf222e; }
+.md-typeset .note { color: #d29922; font-weight: 600; }
+[data-md-color-scheme="default"] .md-typeset .note { color: #9a6700; }
+[data-md-color-scheme="slate"] { --md-default-bg-color: #0d1117; }
+.md-typeset img.bot { float: right; width: 9rem; margin: 0 0 1rem 1.5rem; border-radius: 0.2rem; }
