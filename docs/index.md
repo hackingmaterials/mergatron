@@ -4,6 +4,8 @@ title: mergatron
 
 # mergatron
 
+![the mergatron](assets/bot.jpeg){ .bot }
+
 Configurable automated code maintenance for GitHub with claude[bot] and
 Claude Code. mergatron generates the workflows, gate scripts, rules, and
 settings that let Claude triage, fix, and merge in your repository, within
@@ -14,15 +16,16 @@ limits you set.
 
 ## Modes
 
-Each mode includes everything in the one before it. Every setting can be
-changed afterwards in `mergatron.conf`.
+Each mode adds to the one before it:
+<span class="m-c">conservative</span> → <span class="m-n">normal</span> → <span class="m-m">mayhem</span> → <span class="m-u">ultra-mayhem</span>.
+Every setting can be changed afterwards in `mergatron.conf`.
 
 | Mode | What the bot does |
 |---|---|
-| conservative | Reviews PRs: comments, labels, escalates to maintainers. Never merges or commits. |
-| normal | Also merges docs, dependency upgrades, and small tested changes. `@claude fix` commits to PRs and opens draft fix PRs for issues. |
-| mayhem | Also merges anything that passes CI and review, including its own fixes. Scans the repo weekly and opens issues. |
-| ultra-mayhem | Also reviews every PR on open and on each push, revisits PRs it acted on last, merges packaging, build, and license changes, and may add dependencies in fixes. **Private repositories only:** on a public repository anyone can open a PR and put text in front of the bot. |
+| <span class="m-c">conservative</span> | Reviews PRs: comments, labels, escalates to maintainers. Never merges or commits. |
+| <span class="m-n">normal</span> | Also merges docs, dependency upgrades, and small tested changes. `@claude fix` commits to PRs and opens draft fix PRs for issues. |
+| <span class="m-m">mayhem</span> | Also merges anything that passes CI and review, including its own fixes. Scans the repo weekly and opens issues. |
+| <span class="m-u">ultra-mayhem</span> | Also reviews every PR on open and on each push, revisits PRs it acted on last, merges packaging, build, and license changes, and may add dependencies in fixes. <span class="important">Private repositories only:</span> on a public repository anyone can open a PR and put text in front of the bot. |
 
 ## How it works
 
@@ -35,7 +38,7 @@ changed afterwards in `mergatron.conf`.
 | `mergatron_rules.md` and the other `*_rules.md` | What the bot should do: when to act, what to check, how to write. |
 | `mergatron.conf` | The mode and every setting the gates enforce. |
 
-The rules decide what the bot tries; the gates decide what it can do.
+<span class="note">The rules decide what the bot tries; the gates decide what it can do.</span>
 A gate refusal cannot be talked around, because the gate is a
 deterministic script, not the model.
 

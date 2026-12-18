@@ -38,11 +38,11 @@ this.
 ## By mode
 
 Every row, by mode, and how it runs. Defaults; adjust in `mergatron.conf`.
-ultra-mayhem allows everything it can and is
-for private repositories only. The **Never** rows stay off in every mode:
+<span class="m-u">ultra-mayhem</span> allows everything it can and is
+<span class="important">for private repositories only</span>. The **Never** rows stay off in every mode:
 GitHub doesn't allow them, or they would let the bot get around its gates.
 
-| | How it runs | conservative | normal | mayhem | ultra-mayhem |
+| | How it runs | <span class="m-c">conservative</span> | <span class="m-n">normal</span> | <span class="m-m">mayhem</span> | <span class="m-u">ultra-mayhem</span> |
 |---|---|:---:|:---:|:---:|:---:|
 | **Sweep and review** | | | | | |
 | PR: review, comment, label, escalate | `@claude sweep` (schedule), `@claude review` | ✅ | ✅ | ✅ | ✅ |
@@ -84,7 +84,7 @@ GitHub doesn't allow them, or they would let the bot get around its gates.
 
 ## Gates
 
-The bot changes nothing directly. Each kind of write goes through one
+<span class="note">The bot changes nothing directly.</span> Each kind of write goes through one
 script, which checks it against `mergatron.conf` and refuses, with the
 reason, if any check fails. The bot's tool list allows only these scripts.
 Every gate also refuses a malformed call or setting.
