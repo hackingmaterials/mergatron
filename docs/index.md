@@ -41,7 +41,9 @@ There are several commands that mergatron will read from a comment on a PR or is
 
 ## How it works
 
-`setup.sh` writes five kinds of file into `.github/`:
+Mergatron is just a bunch of files generated in `.github`, plus a few Github options to enable (such as connecting the Claude[bot] to your repo).
+
+Setup writes five kinds of file into `.github/`:
 
 | File | Purpose |
 |---|---|
