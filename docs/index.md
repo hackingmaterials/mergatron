@@ -27,6 +27,8 @@ Every setting can be changed afterwards in `mergatron.conf`.
 | <span class="m-m">mayhem</span> | Automerge anything that passes review and CI, including its own fixes. Scans for problems on a schedule and opens issues. |
 | <span class="m-u">ultra-mayhem</span> | Reviews every PR on open and on each push, revisits PRs it acted on last, merges packaging, build, and license changes, adds dependencies in fixes. <span class="important">Private repositories only.</span> |
 
+Most actions applicable to a given mode can be cron-scheduled.
+
 ## How it works
 
 `setup.sh` writes five kinds of file into `.github/`:

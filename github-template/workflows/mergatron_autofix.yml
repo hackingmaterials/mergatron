@@ -1,7 +1,8 @@
 # Make a change on request: the "@claude fix" actions in mergatron_lib.sh.
 # A maintainer comments "@claude fix" on an issue (claude_fix_issue: a PR
-# that fixes it) or on a PR (claude_fix_pr: a commit on it; a PR from a
-# fork gets claude_fix_pr_fork, a note that the bot can't). The command job
+# that fixes it) or on a PR (claude_fix_pr: a commit on it; for a PR from a
+# fork, claude_fix_pr_fork: a commit on a copy of it, autofix/pr-<n>, opened
+# as a PR that links back). The command job
 # in mergatron.yml reads the comment and starts this workflow with the
 # comment's id; this workflow reads the comment itself, and takes who asked
 # and the instructions from it. Or run this by hand.
@@ -108,8 +109,9 @@ jobs:
       # open bot PR is replayed (see "Set up the gate"). A CI run is for the
       # bot's PR only if the PR is still at the commit CI tested.
       # claude_fix_pr: a PR is changed at its head, a branch in this
-      # repository. claude_fix_pr_fork: a PR from a fork gets a note, and
-      # nothing else happens.
+      # repository. claude_fix_pr_fork: the bot can't push to a fork, so it
+      # works on a copy of the PR, autofix/pr-<n>: the copy if it exists,
+      # else the PR's head (refs/pull/<n>/head).
       - name: Find what to change
         id: target
         env:
@@ -139,10 +141,10 @@ jobs:
             if [[ $(gh api "repos/$REPO/issues/$NUMBER" --jq 'has("pull_request")') == true ]]; then
               pr=$(gh pr view "$NUMBER" -R "$REPO" --json headRefName,headRefOid,isCrossRepository)
               if [[ $(jq -r .isCrossRepository <<<"$pr") != false ]]; then
-                out action claude_fix_pr_fork
-                gh pr comment "$NUMBER" -R "$REPO" --body "@$REQUESTER This PR is from a fork, and the bot commits only to branches in this repository, so it changed nothing. To change it, push to the fork, or ask its author."
-                echo "claude_fix_pr_fork: told @$REQUESTER; nothing else to do."
-                out go false
+                ref="refs/pull/$NUMBER/head"
+                if gh api "repos/$REPO/branches/autofix/pr-$NUMBER" >/dev/null 2>&1; then ref="autofix/pr-$NUMBER"; fi
+                out action claude_fix_pr_fork; out kind PR; out ref "$ref"
+                out go true
                 exit 0
               fi
               if [[ $(jq -r .headRefName <<<"$pr") =~ $bot_branch ]]; then

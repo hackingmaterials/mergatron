@@ -20,7 +20,7 @@ it also runs without anyone asking.
 <tr><td rowspan="3"><code>@claude review</code></td><td></td><td>Do the same for one PR</td><td>✅ via <code>@claude sweep</code>, which reviews every PR; on its own when CI passes on the bot's own fix PR, and with its two options</td></tr>
 <tr><td><code>review_on_open</code></td><td>Review each PR as it opens or leaves draft</td><td>✅ on PR open (<span class="m-u">ultra-mayhem</span> default) ⚠️</td></tr>
 <tr><td><code>review_on_push</code></td><td>Review a PR again on each push to it</td><td>✅ on each push (<span class="m-u">ultra-mayhem</span> default) ⚠️</td></tr>
-<tr><td rowspan="4"><code>@claude fix &lt;request&gt;</code></td><td></td><td>Commit a fix to a PR, or open a PR that fixes an issue</td><td>✅ only to retry a PR that <code>@claude fix</code> opened, when its CI fails</td></tr>
+<tr><td rowspan="4"><code>@claude fix &lt;request&gt;</code></td><td></td><td>Commit a fix to a PR (for a fork, to a copy opened as a linked PR), or open a PR that fixes an issue</td><td>✅ only to retry a PR that <code>@claude fix</code> opened, when its CI fails</td></tr>
 <tr><td><code>autofix_prs</code>, <code>autofix_issues</code></td><td>Allow fixes on PRs, on issues</td><td>❌ settings only</td></tr>
 <tr><td><code>autofix_retries</code></td><td>Retry its own fix PR when CI fails, up to N times (3)</td><td>✅ on CI failing on the bot's PR</td></tr>
 <tr><td><code>merge_own_fixes</code></td><td>Open fix PRs ready for review, and let the bot merge them</td><td>✅ via <code>@claude sweep</code> (the merge)</td></tr>
@@ -62,6 +62,7 @@ GitHub doesn't allow them, or they would let the bot get around its gates.
 | Issue: close (by merging own fix) | `@claude sweep`, `@claude review` | ❌ | ❌ | ✅ | ✅ |
 | **Fix** | | | | | |
 | PR: commit (same repo, `autofix_prs`) | `@claude fix` | ❌ | ✅ | ✅ | ✅ |
+| PR: commit (fork: to a copy, `autofix/pr-<n>`, opened as a PR linking back) | `@claude fix` | ❌ | ✅ | ✅ | ✅ |
 | Issue: open fix PR (`autofix_issues`) | `@claude fix` | ❌ | draft | ready | ready |
 | PR: retry own fixes until CI passes (`autofix_retries`, 3) | CI fails on the bot's PR | ❌ | ✅ | ✅ | ✅ |
 | Fix: add dependencies when the fix needs them | `@claude fix` | ❌ | ❌ | ❌ | ✅ |
@@ -71,7 +72,6 @@ GitHub doesn't allow them, or they would let the bot get around its gates.
 | PR: answer | `@claude <question>` | ✅ | ✅ | ✅ | ✅ |
 | Issue: answer, investigate | `@claude <question>` | ✅ | ✅ | ✅ | ✅ |
 | **Never** | | | | | |
-| PR: commit (fork) | never (workflow) | ❌ | ❌ | ❌ | ❌ |
 | PR: commit (default branch) | never (script) | ❌ | ❌ | ❌ | ❌ |
 | PR: merge (failing CI) | never (script) | ❌ | ❌ | ❌ | ❌ |
 | PR: merge (its own workflows, rules, gates; agent instructions; secrets; binary data) | never (script) | ❌ | ❌ | ❌ | ❌ |
@@ -106,12 +106,13 @@ Used by sweep and review. Refuses when:
 
 ### `mergatron_autofix_publish.sh`: commit a fix
 
-Used by fix: commits to a PR's branch, or opens a fix PR for an issue.
+Used by fix: commits to a PR's branch (for a fork, to a copy, `autofix/pr-<n>`, opened as a PR that links back), or opens a fix PR for an issue.
 Refuses when:
 
 - the mode is <span class="m-c">conservative</span>, or `autofix_prs` / `autofix_issues` is off for the target;
 - the target is not open;
-- the PR comes from a fork, its branch is the default branch, or it changed while the bot worked;
+- the PR's branch is the default branch, or the PR (or the bot's copy of a fork's PR) changed while the bot worked;
+- a fork's PR changes a protected file: once copied, its code runs in this repository's CI;
 - someone else pushed to the bot's fix branch;
 - the change doesn't apply, is empty, or has conflict markers, renames, mode changes, symlinks, binary files, or unusual file names;
 - it touches a `protected` file, or a file outside `autofix_paths`;

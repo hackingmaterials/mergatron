@@ -157,7 +157,8 @@ load_conf() {
 #                     claude_fix_pr       mergatron_autofix   none
 #     on any other PR from a branch in this repository
 #                     claude_fix_pr_fork  mergatron_autofix   none
-#     on a PR from a fork: says the bot can't commit there, and stops
+#     on a PR from a fork: commits to a copy of it, autofix/pr-<n>, and
+#     opens that as a PR linking back (the bot can't push to forks)
 #   @claude scan      claude_scan         mergatron_scan      the scan schedule
 #   @claude ask, or   claude_answer       mergatron.yml       none
 #   any other text
