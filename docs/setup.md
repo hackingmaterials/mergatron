@@ -18,6 +18,19 @@ title: Setup
     hackingmaterials/my_repo
     ```
 
+    The agent asks you to pick a mode: conservative, normal, mayhem,
+    ultra-mayhem (private repos only), or **custom**.
+
+    - **A preset mode** asks only the essentials: who maintains the repo,
+      when to sweep, and, in modes that scan, when to scan and any guidance
+      for the scan. Each default names its mode, e.g. *(mayhem default:
+      weekdays at 9am Pacific)*. Then it shows your saved choices and asks
+      if you want to change any.
+    - **Custom** walks you through every question.
+
+    Every choice is saved in `.github/MY_PREFERENCES.md`. To change
+    anything later, ask your agent to customize the existing setup.
+
 === "Option B: by hand, then refine"
 
     **B1. Run**
@@ -37,6 +50,8 @@ title: Setup
     - `--cron`, `--scan-cron`, `--deps-cron`: when the sweep, the scan, and
       the pip-tools upgrade PR run: `weekdays`, `daily`, `weekly`, `6h`,
       `never`, or any cron expression in UTC, such as `"30 3 * * 2"`.
+    - `--scan-guidance "TEXT"`: guidance for the scan, e.g. `"only report
+      security problems"`.
     - `--preferences FILE`: reuse the options saved in a `MY_PREFERENCES.md`
       (see [Step 3](#step-3-update-later-with-repo-specific-preferences)).
       Options you also give win.

@@ -49,6 +49,8 @@
 #                           mayhem and ultra-mayhem, else off]
 #   --scan-cron WHEN        how often it scans, as --cron [weekly]
 #   --max-issues N          issues each scan may open [3]
+#   --scan-guidance TEXT    the maintainers' guidance for the scan, e.g.
+#                           "only report security problems" [none]
 #   --edit-github yes|no    the bots may merge and commit changes to .github/,
 #                           except workflows and their own files [yes in
 #                           mayhem and ultra-mayhem, else no]
@@ -131,6 +133,7 @@ read_prefs() {
       scan-cron) scan_cron="$value" ;;
       deps-cron) deps_cron="$value" ;;
       max-issues) max_issues="$value" ;;
+      scan-guidance) scan_guidance="$value" ;;
       edit-github) edit_github="$value" ;;
       *) die "unknown option '$key' in $file" ;;
     esac
@@ -198,6 +201,7 @@ ci_workflows=()
 scan=""
 scan_cron=weekly
 max_issues=3
+scan_guidance=""
 edit_github=""
 pip_tools=false
 deps_cron="0 8 * * 1"
@@ -248,6 +252,7 @@ while [[ $# -gt 0 ]]; do
     --scan) need "$@"; scan="$2"; shift 2 ;;
     --scan-cron) need "$@"; scan_cron="$2"; shift 2 ;;
     --max-issues) need "$@"; max_issues="$2"; shift 2 ;;
+    --scan-guidance) need "$@"; scan_guidance="$2"; shift 2 ;;
     --edit-github) need "$@"; edit_github="$2"; shift 2 ;;
     --pip-tools) pip_tools=true; shift ;;
     --deps-cron) need "$@"; deps_cron="$2"; shift 2 ;;
@@ -313,6 +318,7 @@ if [[ -z "$scan" ]]; then
 fi
 [[ "$scan" =~ ^(on|off)$ ]] || die "--scan must be on or off"
 [[ "$max_issues" =~ ^[1-9][0-9]*$ ]] || die "--max-issues must be a whole number above 0"
+[[ "$scan_guidance" != *$'\n'* ]] || die "--scan-guidance must be one line"
 scan_cron_expr=$(cron_for --scan-cron "$scan_cron")
 deps_cron_expr=$(cron_for --deps-cron "$deps_cron")
 # The values as asked, before the
@@ -450,6 +456,9 @@ if [[ "$scan" == on ]]; then
     set_line workflows/mergatron_scan.yml "    - cron: " "    - cron: \"$scan_cron_expr\""
   fi
 fi
+if [[ "$scan" == on ]]; then
+  set_text mergatron_scan_rules.md "{{SCAN_GUIDANCE}}" "${scan_guidance:-None given.}"
+fi
 if [[ "$pip_tools" == true ]]; then
   if [[ -z "$deps_cron_expr" ]]; then
     drop_line workflows/upgrade-dependencies.yml "  schedule:"
@@ -550,6 +559,7 @@ for w in ${ci_asked[@]+"${ci_asked[@]}"}; do options="$options"$'\n'"ci-workflow
 if [[ -n "$scan_asked" ]]; then options="$options"$'\n'"scan = $scan_asked"; fi
 options="$options"$'\n'"scan-cron = $scan_cron"$'\n'"max-issues = $max_issues"
 if [[ "$pip_tools" == true ]]; then options="$options"$'\n'"deps-cron = $deps_cron"; fi
+if [[ -n "$scan_guidance" ]]; then options="$options"$'\n'"scan-guidance = $scan_guidance"; fi
 if [[ -n "$revisit_asked" ]]; then options="$options"$'\n'"revisit = $revisit_asked"; fi
 if [[ -n "$review_on_open_asked" ]]; then options="$options"$'\n'"review-on-open = $review_on_open_asked"; fi
 if [[ -n "$review_on_push_asked" ]]; then options="$options"$'\n'"review-on-push = $review_on_push_asked"; fi
