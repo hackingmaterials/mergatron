@@ -111,11 +111,13 @@ setup_gate() {
 }
 
 # Usage: publish <name>: run the publish script as Claude would, for a
-# request on the bot's PR, #9.
+# request on the bot's PR, #9. It pushes to the repository the workflow
+# names, here <name>/origin.git.
 publish() {
   local d="$tmp/$1"
   echo "Summary." >"$d/work/.autofix_summary.md"
   (cd "$d/work" && NUMBER=9 REQUESTER=someone GH_TOKEN=x GH_LOG="$d/gh.log" PATH="$tmp/bin:$PATH" \
+    GITHUB_SERVER_URL="file://$tmp" GITHUB_REPOSITORY="$1/origin.git" RUNNER_TEMP="$d" \
     bash "$d/gate/mergatron_autofix_publish.sh" 2>&1) || true
 }
 branch_sha() { git -C "$tmp/$1/origin.git" rev-parse autofix/issue-5; }

@@ -197,7 +197,7 @@ jobs:
           gate="$RUNNER_TEMP/gate"
           mkdir -p "$gate"
           cp .mergatron-trusted/.github/mergatron_autofix_publish.sh .mergatron-trusted/.github/mergatron_lib.sh \
-            .mergatron-trusted/.github/mergatron.conf "$gate/"
+            .mergatron-trusted/.github/mergatron_git.sh .mergatron-trusted/.github/mergatron.conf "$gate/"
           git rev-parse HEAD >"$gate/base.sha"
           source "$gate/mergatron_lib.sh"
           load_conf "$gate/mergatron.conf"
@@ -290,14 +290,18 @@ jobs:
             5. Write .autofix_summary.md, then run `${{ runner.temp }}/gate/mergatron_autofix_publish.sh`
                once, with no arguments, even if you changed nothing. It checks your change,
                commits it, and posts the result.
+            Run git only as `${{ runner.temp }}/gate/mergatron_git.sh <log|blame|show|diff|status|rm> <args>`.
           # Keep the allow list strict: the action's default auto mode can approve other tools.
           # Reads of the process environment (/proc) and the runner's temp
           # folder, where the action keeps tokens, are denied (issue #35).
+          # Git only through mergatron_git.sh, which refuses --output and
+          # turns off config that runs commands; no edits to git's or gh's
+          # config, where git and gh find commands to run (issue #50).
           claude_args: >-
             --permission-mode default
             --max-turns 60
-            --allowedTools "Read,Grep,Glob,Edit,Write,MultiEdit,Bash(gh issue view:*),Bash(gh pr list:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr checks:*),Bash(gh run view:*),Bash(git diff:*),Bash(git status:*),Bash(git log:*),Bash(git blame:*),Bash(git rm:*),Bash(${{ runner.temp }}/gate/mergatron_autofix_publish.sh)"
-            --disallowedTools "Read(//proc/**),Read(//sys/**),Read(/${{ runner.temp }}/**),Edit(/${{ runner.temp }}/**),Write(/${{ runner.temp }}/**)"
+            --allowedTools "Read,Grep,Glob,Edit,Write,MultiEdit,Bash(gh issue view:*),Bash(gh pr list:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr checks:*),Bash(gh run view:*),Bash(${{ runner.temp }}/gate/mergatron_git.sh:*),Bash(${{ runner.temp }}/gate/mergatron_autofix_publish.sh)"
+            --disallowedTools "Read(//proc/**),Read(//sys/**),Read(/${{ runner.temp }}/**),Edit(/${{ runner.temp }}/**),Write(/${{ runner.temp }}/**),Edit(./.git/**),Write(./.git/**),Edit(~/.gitconfig),Write(~/.gitconfig),Edit(~/.config/**),Write(~/.config/**)"
 
       # If Claude never got to the gate, say so where it was asked for. After
       # an automatic retry, also hand the PR to a person.

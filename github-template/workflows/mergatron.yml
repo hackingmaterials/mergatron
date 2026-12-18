@@ -341,8 +341,9 @@ jobs:
                and `gh pr checks <n>`. For a failed check, read its log with
                `gh run view <run-id> --log-failed` (the run ID is in the check's link).
                Read any issue it fixes with `gh issue view <n> --comments`.
-               Read the surrounding source in this checkout, and its `git log`/`git blame`,
-               when you need context to judge the change.
+               Read the surrounding source in this checkout, and its history with
+               `.github/mergatron_git.sh log` and `.github/mergatron_git.sh blame`, when you need
+               context to judge the change. Run git only through that script.
             4. Take exactly one action per PR as the rules file specifies. Post every comment with
                `.github/mergatron_comment.sh <number> "<body>"`. Every comment follows
                "Writing comments" in the rules: an unlabeled bottom line first, then only what
@@ -355,8 +356,10 @@ jobs:
           # (labels and reviewers), and mergatron_guard.sh (merges; not in conservative mode).
           # Reads of the process environment (/proc) and the runner's temp
           # folder, where the action keeps tokens, are denied (issue #35).
+          # Git only through mergatron_git.sh, which refuses --output and
+          # turns off config that runs commands (issue #50).
           claude_args: >-
             --permission-mode default
             --max-turns 150
-            --allowedTools "Read,Grep,Glob,Bash(gh pr list:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr checks:*),Bash(gh run view:*),Bash(.github/mergatron_label.sh:*),Bash(gh issue list:*),Bash(gh issue view:*),Bash(.github/mergatron_comment.sh:*),Bash(git log:*),Bash(git blame:*),Bash(.github/mergatron_guard.sh:*)"
+            --allowedTools "Read,Grep,Glob,Bash(gh pr list:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr checks:*),Bash(gh run view:*),Bash(.github/mergatron_label.sh:*),Bash(gh issue list:*),Bash(gh issue view:*),Bash(.github/mergatron_comment.sh:*),Bash(.github/mergatron_git.sh:*),Bash(.github/mergatron_guard.sh:*)"
             --disallowedTools "Edit,Write,MultiEdit,NotebookEdit,Read(//proc/**),Read(//sys/**),Read(/${{ runner.temp }}/**)"

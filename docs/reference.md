@@ -119,6 +119,18 @@ Refuses when:
 - it is a code fix for an issue with no test change;
 - the summary or an added line looks like a secret (API key, token, private key).
 
+It runs git in a repository of its own, never reading the checkout's
+`.git/config` or the global config, so config the bot wrote can't run a
+command with its token.
+
+### `mergatron_git.sh`: read history
+
+Used by every bot: its only way to run git. Runs `log`, `blame`, `show`,
+`diff`, `status`, and (autofix) `rm`, with no global or system config and
+with the config that runs commands turned off (filters, diff drivers,
+`core.fsmonitor`, hooks, pager). Refuses `--output`, `--ext-diff`, and
+`--textconv`.
+
 ### `mergatron_comment.sh`: comment
 
 Used by sweep, review, and answer. Refuses when:
