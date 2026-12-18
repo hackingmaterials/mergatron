@@ -1,10 +1,8 @@
 ---
-hide:
-  - navigation
 title: Reference
 ---
 
-# What it can do
+# Reference
 
 ## Commands
 
@@ -32,30 +30,19 @@ it also runs without anyone asking.
 <tr><td><code>mentions</code></td><td>Allow <code>sweep</code>, <code>review</code>, and questions by comment</td><td>❌ setting only</td></tr>
 </table>
 
-!!! warning "`review_on_open` and `review_on_push` must be enabled in GitHub"
-    They use the `pull_request_target` trigger, which GitHub blocks on public
-    repositories. Until you allow it, each PR open or push starts a run that
-    fails at startup. In the repo: **Settings → Actions → Policies → new
-    policy**. Set it to active (not Evaluate), target
-    `.github/workflows/mergatron.yml`, and under **Restrict events** allow
-    `pull_request_target`. Private repositories don't need this.
+⚠️ `review_on_open` and `review_on_push` use the `pull_request_target`
+trigger, which GitHub blocks on public repositories until an Actions policy
+allows it; see [Setup](setup.md#2-install). Private repositories don't need
+this.
 
 ## By mode
 
-!!! danger "Ultra-mayhem is for private repositories only"
-    <span class="mode ultra">ultra-mayhem</span> turns on everything the bot
-    can do: it reviews every PR the moment it opens and on each push,
-    including PRs from strangers, merges packaging, build, and license
-    changes, and adds dependencies in its fixes. On a public repository
-    anyone can open a PR and put text in front of the bot. Use
-    <span class="mode mayhem">mayhem</span> or below there.
-
 Every row, by mode, and how it runs. Defaults; adjust in `mergatron.conf`.
-<span class="mode ultra">ultra-mayhem</span> allows everything it can; the
-**Never** rows stay off in every mode, because GitHub doesn't allow them or
-they would let the bot get around its own gates.
+ultra-mayhem allows everything it can and is
+for private repositories only. The **Never** rows stay off in every mode:
+GitHub doesn't allow them, or they would let the bot get around its gates.
 
-| | How it runs | <span class="mode conservative">conservative</span> | <span class="mode normal">normal</span> | <span class="mode mayhem">mayhem</span> | <span class="mode ultra">ultra-mayhem</span> |
+| | How it runs | conservative | normal | mayhem | ultra-mayhem |
 |---|---|:---:|:---:|:---:|:---:|
 | **Sweep and review** | | | | | |
 | PR: review, comment, label, escalate | `@claude sweep` (schedule), `@claude review` | ✅ | ✅ | ✅ | ✅ |
@@ -93,18 +80,68 @@ they would let the bot get around its own gates.
 | Run code or tests | never (workflow) | ❌ | ❌ | ❌ | ❌ |
 | Obey non-maintainers | never (workflow) | ❌ | ❌ | ❌ | ❌ |
 
-⚠️ Needs `pull_request_target` allowed on public repos; see the warning above.
+⚠️ Needs `pull_request_target` allowed on public repositories; see [Setup](setup.md#2-install).
 
 ## Gates
 
 The bot changes nothing directly. Each kind of write goes through one
-script, which checks it against `mergatron.conf` and refuses, saying why,
-if any check fails. The bot's tool list allows only these scripts.
+script, which checks it against `mergatron.conf` and refuses, with the
+reason, if any check fails. The bot's tool list allows only these scripts.
+Every gate also refuses a malformed call or setting.
 
-| Gate | Used by | Lets the bot | Refuses when |
-|---|---|---|---|
-| `mergatron_guard.sh` | sweep, review | merge a PR | conservative mode; PR not open, a draft, not on the default branch, conflicting, or changes requested; a `review requested` or `do not merge` label; the bot's own fix, unless `merge_own_fixes = yes`; its kind (docs, deps, tested, untested) not in `merge`; over `max_changed_lines`; touches a `protected` file; CI not run or not green |
-| `mergatron_autofix_publish.sh` | fix | commit to a PR, or open a fix PR for an issue | conservative mode, or `autofix_prs`/`autofix_issues` off; PR from a fork, on the default branch, or changed while it worked; renames, mode changes, symlinks, binaries, or leftover conflict markers; touches a `protected` file or one outside `autofix_paths`; over `autofix_max_files` or `autofix_max_changed_lines`; a code fix for an issue with no test change |
-| `mergatron_comment.sh` | sweep, review, answer | comment | over `max_comment_words` outside a `<details>` section |
-| `mergatron_label.sh` | sweep, review | escalate (label `review requested` and request a reviewer), or add or remove `not ready to merge` | any other label or reviewer change |
-| `mergatron_issue.sh` | scan | open an issue labeled `found by bot` | `scan = off`; already `scan_max_issues` this run; an issue with the same title exists; over `max_comment_words` |
+### `mergatron_guard.sh`: merge a PR
+
+Used by sweep and review. Refuses when:
+
+- the mode is conservative, or `merge = none`;
+- the PR is not open, is a draft, doesn't target the default branch, or has conflicts;
+- a reviewer requested changes;
+- it has a `review requested` or `do not merge` label, or its branch matches `block_branch`;
+- it is the bot's own fix and `merge_own_fixes = no`;
+- its kind (docs, deps, tested, reviewed) is not in `merge`;
+- it is a dependency PR from a fork, or changes files outside `deps_paths`;
+- it changes more than `max_changed_lines` lines, or too many files to check;
+- it touches a `protected` file;
+- no CI has run (unless `allow_no_ci` and the repo has no CI), a check failed or is pending, or no check passed (all skipped or neutral).
+
+### `mergatron_autofix_publish.sh`: commit a fix
+
+Used by fix: commits to a PR's branch, or opens a fix PR for an issue.
+Refuses when:
+
+- the mode is conservative, or `autofix_prs` / `autofix_issues` is off for the target;
+- the target is not open;
+- the PR comes from a fork, its branch is the default branch, or it changed while the bot worked;
+- someone else pushed to the bot's fix branch;
+- the change doesn't apply, is empty, or has conflict markers, renames, mode changes, symlinks, binary files, or unusual file names;
+- it touches a `protected` file, or a file outside `autofix_paths`;
+- it changes more than `autofix_max_files` files or `autofix_max_changed_lines` lines;
+- it is a code fix for an issue with no test change;
+- the summary or an added line looks like a secret (API key, token, private key).
+
+### `mergatron_comment.sh`: comment
+
+Used by sweep, review, and answer. Refuses when:
+
+- the comment has more than `max_comment_words` words outside one `<details>` section;
+- it looks like it holds a secret.
+
+### `mergatron_label.sh`: label and escalate
+
+Used by sweep and review. Allows only:
+
+- escalate: add `review requested` and request a reviewer;
+- add or remove `not ready to merge`.
+
+Refuses any other label or reviewer change.
+
+### `mergatron_issue.sh`: open an issue
+
+Used by scan. Opens issues labeled `found by bot`. Refuses when:
+
+- `scan = off`;
+- this run already opened `scan_max_issues` issues;
+- an issue with the same title exists;
+- the title has a line break or is over 80 characters;
+- the body has more than `max_comment_words` words outside one `<details>` section;
+- it looks like it holds a secret.

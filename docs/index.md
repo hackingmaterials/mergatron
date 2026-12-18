@@ -1,86 +1,42 @@
 ---
-title: Home
-hide:
-  - navigation
+title: mergatron
 ---
 
-<div class="hero" markdown>
-<img src="assets/bot.jpeg" alt="the mergatron">
-<div markdown>
-<h1>mergatron</h1>
-<p>Configurable automated code maintenance with claude[bot] and Claude Code.</p>
-<p class="caption">pictured: the mergatron</p>
-</div>
-</div>
+# mergatron
 
-Generate an AI auto-triage, fix, and merge configuration for GitHub. The idea
-is that the repos run themselves, exactly as you intend.
+Configurable automated code maintenance for GitHub with claude[bot] and
+Claude Code. mergatron generates the workflows, gate scripts, rules, and
+settings that let Claude triage, fix, and merge in your repository, within
+limits you set.
+
+- [Setup](setup.md): generate the files, install them, update them later.
+- [References to all commands and modes on the references page](reference.md).
 
 ## Modes
 
-Four presets make it easier to use:
+Each mode includes everything in the one before it. Every setting can be
+changed afterwards in `mergatron.conf`.
 
-<div class="mode-cards" markdown>
-<div class="c" markdown>
-<span class="mode conservative">conservative</span>
+| Mode | What the bot does |
+|---|---|
+| conservative | Reviews PRs: comments, labels, escalates to maintainers. Never merges or commits. |
+| normal | Also merges docs, dependency upgrades, and small tested changes. `@claude fix` commits to PRs and opens draft fix PRs for issues. |
+| mayhem | Also merges anything that passes CI and review, including its own fixes. Scans the repo weekly and opens issues. |
+| ultra-mayhem | Also reviews every PR on open and on each push, revisits PRs it acted on last, merges packaging, build, and license changes, and may add dependencies in fixes. **Private repositories only:** on a public repository anyone can open a PR and put text in front of the bot. |
 
-The bot just reviews.
-</div>
-<div class="n" markdown>
-<span class="mode normal">normal</span>
+## How it works
 
-The bot reviews everything and automerges small things.
-</div>
-<div class="m" markdown>
-<span class="mode mayhem">mayhem</span>
+`setup.sh` writes four kinds of file into `.github/`:
 
-The bot merges its own code.
-</div>
-<div class="u" markdown>
-<span class="mode ultra">ultra-mayhem</span>
+| File | Purpose |
+|---|---|
+| `workflows/mergatron*.yml` | GitHub Actions workflows that start Claude on a schedule, on `@claude` comments, and on CI results. |
+| `mergatron_*.sh` | Gate scripts. They are the bot's only way to merge, commit, comment, label, or open issues, and each refuses what the mode and settings don't allow. |
+| `mergatron_rules.md` and the other `*_rules.md` | What the bot should do: when to act, what to check, how to write. |
+| `mergatron.conf` | The mode and every setting the gates enforce. |
 
-Everything it can: mayhem, plus reviews on every PR open and push,
-revisits, and fewer protected files. **Private repos only.**
-</div>
-</div>
+The rules decide what the bot tries; the gates decide what it can do.
+A gate refusal cannot be talked around, because the gate is a
+deterministic script, not the model.
 
-!!! danger "Ultra-mayhem is for private repositories only"
-    <span class="mode ultra">ultra-mayhem</span> turns on everything the bot
-    can do: it reviews every PR the moment it opens and on each push,
-    including PRs from strangers, merges packaging, build, and license
-    changes, and adds dependencies in its fixes. On a public repository
-    anyone can open a PR and put text in front of the bot. Use
-    <span class="mode mayhem">mayhem</span> or below there.
-
-Each mode gains capability over the one before it:
-
-<div class="modes-line" markdown>
-<span class="mode conservative">conservative</span> →
-<span class="mode normal">normal</span> →
-<span class="mode mayhem">mayhem</span> →
-<span class="mode ultra">ultra-mayhem</span>
-</div>
-
-!!! tip
-    **All modes are fully adjustable and tunable through the script or agent
-    setup.**
-
-Mergatron auto-runs and auto-deploys on its own repo.
-
-[Set it up :material-arrow-right:](setup.md){ .md-button .md-button--primary }
-[What it can do](reference.md){ .md-button }
-
-## How does it work?
-
-This configurator creates:
-
-1. Workflows for GitHub Actions.
-2. Deterministic gates (scripts) which prevent the agent from doing crazy
-   stuff (e.g., merging or committing what the mode doesn't allow).
-3. Agent behavior in an `md` file.
-4. Settings, including the mode, in `mergatron.conf`.
-
-The agent takes code-changing action (merges and commits) through the
-scripts. The rest of the agent's behavior, such as when it takes action, how,
-and what it says, is set in the `md` file. Change the mode and settings later
-in `mergatron.conf`.
+Mergatron runs on its own repository, deployed from `main`.
